@@ -61,7 +61,7 @@ hotel-easyconnectequipment/
       components/
         ui/                         # 55+ shadcn/ui components (Radix UI based)
         app-sidebar.tsx             # Sidebar navigation (7 items + Management group, collapsible)
-        site-header.tsx             # Top header bar + breadcrumb
+        site-header.tsx             # Top header bar + breadcrumb + Cloud-Server-Cover-BG.webp + LogoGRM.svg (Phase 8)
         nav-main.tsx                # Main navigation menu
         nav-user.tsx                # User avatar + dropdown
         [other block components]    # section-cards, chart-area-interactive, etc.
@@ -974,6 +974,86 @@ const WING_FLOORS: Record<Building, number[]> = {
   'West Wing':  Array.from({ length: 7  }, (_, i) => i + 2),  // 2–8
   'North Wing': Array.from({ length: 27 }, (_, i) => i + 9),  // 9–35
 };
+```
+
+### Phase 9 — SMTP Email Notifications (2026-04-14)
+
+Admin-only SMTP configuration for outbound email alerts.
+
+#### Backend changes
+
+- [x] **`backend/package.json`**: Added `nodemailer` + `@types/nodemailer` (`bun add nodemailer && bun add -d @types/nodemailer`)
+- [x] **`backend/src/routes/settings.ts`**: `SmtpConfig` interface + `smtpStore` (in-memory); `smtpUpsertSchema` (Zod); 3 new endpoints:
+  - `GET /api/settings/smtp` — returns config with password as `"••••"` (never real value); includes `configured: boolean` flag
+  - `PUT /api/settings/smtp` — saves full config (host, port, secure, user, pass, fromName, fromEmail)
+  - `POST /api/settings/smtp/test` — sends HTML+text test email via `nodemailer.createTransport().sendMail()`
+
+#### SMTP endpoint details
+
+```typescript
+// In-memory store
+let smtpStore: SmtpConfig = { host:'', port:587, secure:false, user:'', pass:'', fromName:'Asset Ledger · Grand Richmond Hotel', fromEmail:'' };
+
+// GET /api/settings/smtp — masked response
+return c.json({ ...smtpStore, pass: smtpStore.pass ? '••••' : '', configured: !!(host && user && pass) });
+
+// POST /api/settings/smtp/test
+const transporter = nodemailer.createTransport({ host, port, secure, auth: { user, pass } });
+await transporter.sendMail({ from: `"${fromName}" <${fromEmail}>`, to, subject, text, html });
+```
+
+#### Frontend changes
+
+- [x] **`frontend/src/routes/_layout/settings.tsx`**: Added `Mail` to lucide-react imports
+- [x] **`frontend/src/routes/_layout/settings.tsx`**: `SmtpConfig` interface + 3 inline hooks:
+  - `useSmtpSettings()` — `useQuery(['settings','smtp'])`
+  - `useSaveSmtp()` — `useMutation PUT /api/settings/smtp` + cache invalidate
+  - `useTestSmtp()` — `useMutation POST /api/settings/smtp/test`
+- [x] **`SmtpSettingsSection` component** (admin only):
+  - Status banner: green when `configured`, amber when not
+  - Fields: Host (full-width), Port + Encryption toggle (2-col), Username + Password (2-col, eye-toggle), From Name + From Email (2-col)
+  - `dirty` flag disables Save button until any field changes
+  - "Send Test" row (recipient input + Send button) — shown only when `configured === true`
+  - Gmail and Office 365 placeholder hints on Port field
+- [x] **`SettingsPage`**: Added SMTP `<Card>` at bottom (after LINE Notifications), admin-only, with `<Badge>Admin Only</Badge>`
+
+#### Test email content
+
+```
+Subject: ✅ ทดสอบ SMTP — Asset Ledger · Grand Richmond Hotel
+Body lists all 4 alert types:
+  🔴 Expired Warranty  🟡 Warning  🔧 Overdue Maintenance  🔍 Major Inspection
+HTML: navy header (#162839) + amber title (#fed488), branded footer
+```
+
+### Phase 8 — Header Branding (2026-04-14)
+
+Replaced the plain `bg-slate-50/85` header background with a hotel cover image and added the Grand Richmond Hotel logo.
+
+#### Changes applied
+
+- [x] **`frontend/src/components/site-header.tsx`**: Added `backgroundImage: 'url(/Cloud-Server-Cover-BG.webp)'` + `backgroundSize: cover` + `backgroundPosition: center` inline style on `<header>`
+- [x] **`frontend/src/components/site-header.tsx`**: Added `absolute inset-0 bg-slate-50/80 backdrop-blur-md` overlay `<div>` so breadcrumb text stays readable over the image
+- [x] **`frontend/src/components/site-header.tsx`**: Wrapped inner content in `relative flex w-full items-center justify-between` — breadcrumb group left, logo right
+- [x] **`frontend/src/components/site-header.tsx`**: `<img src="/LogoGRM.svg" alt="Grand Richmond Hotel" className="h-8 w-auto object-contain" />` on the right side
+- [x] **`frontend/public/`**: `Cloud-Server-Cover-BG.webp` + `LogoGRM.svg` already present (no new files needed)
+
+#### Layout structure
+
+```tsx
+<header style={{ backgroundImage: 'url(/Cloud-Server-Cover-BG.webp)', backgroundSize: 'cover', ... }}>
+  {/* overlay */}
+  <div className="absolute inset-0 bg-slate-50/80 backdrop-blur-md" />
+  {/* content */}
+  <div className="relative flex w-full items-center justify-between gap-2 px-4 lg:px-6">
+    {/* left: trigger + separator + breadcrumb */}
+    <div className="flex items-center gap-2">
+      <SidebarTrigger /> <Separator /> <Breadcrumb />
+    </div>
+    {/* right: hotel logo */}
+    <img src="/LogoGRM.svg" className="h-8 w-auto object-contain" />
+  </div>
+</header>
 ```
 
 ### Future / Optional

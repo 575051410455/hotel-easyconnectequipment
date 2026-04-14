@@ -14,6 +14,8 @@ export interface Notification {
   title: string;
   description: string;
   roomNumber?: string;
+  floor?: number;
+  building?: string;
   equipmentType?: string;
   daysRemaining?: number;
   createdAt: string;
@@ -33,6 +35,8 @@ notificationRoutes.get('/', async (c) => {
       brand: equipment.brand,
       warrantyExpiry: equipment.warrantyExpiry,
       roomNumber: rooms.roomNumber,
+      floor: rooms.floor,
+      building: rooms.building,
       daysRemaining: sql<number>`(warranty_expiry - CURRENT_DATE)::int`,
     })
     .from(equipment)
@@ -46,8 +50,10 @@ notificationRoutes.get('/', async (c) => {
       id: `expired-${item.id}`,
       type: 'expired',
       title: `Warranty Expired — ${item.equipmentType}`,
-      description: `Room ${item.roomNumber} · ${item.brand} · ${Math.abs(item.daysRemaining)} days overdue`,
+      description: `Room ${item.roomNumber} · ${item.building} Fl.${item.floor} · ${item.brand} · ${Math.abs(item.daysRemaining)} days overdue`,
       roomNumber: item.roomNumber,
+      floor: item.floor,
+      building: item.building,
       equipmentType: item.equipmentType,
       daysRemaining: item.daysRemaining,
       createdAt: now.toISOString(),
@@ -63,6 +69,8 @@ notificationRoutes.get('/', async (c) => {
       brand: equipment.brand,
       warrantyExpiry: equipment.warrantyExpiry,
       roomNumber: rooms.roomNumber,
+      floor: rooms.floor,
+      building: rooms.building,
       daysRemaining: sql<number>`(warranty_expiry - CURRENT_DATE)::int`,
     })
     .from(equipment)
@@ -81,8 +89,10 @@ notificationRoutes.get('/', async (c) => {
       id: `warning-${item.id}`,
       type: 'warning',
       title: `Warranty Expiring Soon — ${item.equipmentType}`,
-      description: `Room ${item.roomNumber} · ${item.brand} · ${item.daysRemaining} days remaining`,
+      description: `Room ${item.roomNumber} · ${item.building} Fl.${item.floor} · ${item.brand} · ${item.daysRemaining} days remaining`,
       roomNumber: item.roomNumber,
+      floor: item.floor,
+      building: item.building,
       equipmentType: item.equipmentType,
       daysRemaining: item.daysRemaining,
       createdAt: now.toISOString(),
@@ -96,6 +106,8 @@ notificationRoutes.get('/', async (c) => {
       id: maintenanceSchedules.id,
       equipmentType: equipment.equipmentType,
       roomNumber: rooms.roomNumber,
+      floor: rooms.floor,
+      building: rooms.building,
       dueDate: maintenanceSchedules.dueDate,
       priority: maintenanceSchedules.priority,
       scheduleType: maintenanceSchedules.scheduleType,
@@ -112,8 +124,10 @@ notificationRoutes.get('/', async (c) => {
       id: `maintenance-${item.id}`,
       type: 'maintenance',
       title: `Overdue Maintenance — ${item.equipmentType}`,
-      description: `Room ${item.roomNumber} · ${item.scheduleType} · Priority: ${item.priority} · Due: ${item.dueDate}`,
+      description: `Room ${item.roomNumber} · ${item.building} Fl.${item.floor} · ${item.scheduleType} · Priority: ${item.priority} · Due: ${item.dueDate}`,
       roomNumber: item.roomNumber,
+      floor: item.floor,
+      building: item.building,
       equipmentType: item.equipmentType,
       createdAt: now.toISOString(),
       read: false,
@@ -126,6 +140,8 @@ notificationRoutes.get('/', async (c) => {
       id: inspections.id,
       equipmentType: equipment.equipmentType,
       roomNumber: rooms.roomNumber,
+      floor: rooms.floor,
+      building: rooms.building,
       result: inspections.result,
       notes: inspections.notes,
       inspectorName: inspections.inspectorName,
@@ -148,8 +164,10 @@ notificationRoutes.get('/', async (c) => {
       id: `inspection-${item.id}`,
       type: 'inspection',
       title: `Major Issue Found — ${item.equipmentType}`,
-      description: `Room ${item.roomNumber} · Inspector: ${item.inspectorName}${item.notes ? ` · ${item.notes}` : ''}`,
+      description: `Room ${item.roomNumber} · ${item.building} Fl.${item.floor} · Inspector: ${item.inspectorName}${item.notes ? ` · ${item.notes}` : ''}`,
       roomNumber: item.roomNumber,
+      floor: item.floor,
+      building: item.building,
       equipmentType: item.equipmentType,
       createdAt: item.inspectedAt?.toISOString() ?? now.toISOString(),
       read: false,

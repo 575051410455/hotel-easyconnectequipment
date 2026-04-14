@@ -1,337 +1,597 @@
 # Summary: Asset Ledger — Grand Richmond Hotel Equipment System
 
-> **Status: Fully operational** — Last verified 2026-04-14 (Phase 7)
-
-## Overview
-
-Converted a **frontend-only Figma prototype** into a **full-stack application** with a real PostgreSQL database, REST API, and modern React frontend. All API endpoints connected, auth flow working, data fetching verified end-to-end. Complete gap analysis performed — all missing CRUD operations, empty states, and unconnected pages now resolved.
-
-| Metric | Backend | Frontend | Total |
-|--------|---------|----------|-------|
-| Files | ~23 | ~99 | ~122 |
-| UI Components | — | 55+ (shadcn/ui) + 12 blocks | 67+ |
-| Dependencies | 10 | 36 | 46 |
-| API Endpoints | 46 | — | 46 |
-| Pages/Routes | — | 11 | 11 |
-| Database tables | 5 | — | 5 |
-| Seeded data | — | — | 22 rooms, ~100 equipment, 7 users |
+> **Status: Fully operational** — Last verified 2026-04-14 (Phase 9)
+> **Build:** `bun run build` → 0 TypeScript errors · 2696 modules bundled
 
 ---
 
-## Architecture
+## 1. Project Overview
+
+Converted a **frontend-only Figma prototype** (Google Stitch / Richmond Hotel Equipment System) into a
+**full-stack production application** with a real PostgreSQL database, a typed REST API, role-based
+access control, QR code generation, and a multi-channel alert system (in-app · LINE · SMTP email).
+
+| Metric | Value |
+|--------|-------|
+| Backend files | ~26 |
+| Frontend files | ~105 |
+| API endpoints | 53 |
+| Pages / routes | 11 |
+| Database tables | 5 |
+| PostgreSQL enums | 6 |
+| Seeded data | 22 rooms · ~100 equipment · 7 users |
+| Notification channels | 6 (in-app ×4 · LINE · SMTP email) |
+
+---
+
+## 2. Infrastructure & Architecture
 
 ```
-┌────────────────────────────────────────────────────┐
-│  frontend/ (Bun + Vite :5173)                      │
-│                                                    │
-│  @tanstack/react-router ── 11 page routes          │
-│  @tanstack/react-query  ── Server state cache      │
-│  @tanstack/react-table  ── Equipment data table    │
-│  @tanstack/react-form   ── Forms + Zod validation  │
-│  shadcn/ui + Tailwind   ── UI components           │
-│  shared/types.ts        ── Zod schemas (mirror)    │
-│                     │                              │
-│                     │ fetch(/api/*)                │
-│                     ▼                              │
-├────────────────────────────────────────────────────┤
-│  backend/ (Bun + Hono :3000)                       │
-│                                                    │
-│  Hono routes  ── 12 route modules (46 endpoints)   │
-│  @hono/zod-validator ── Request validation         │
-│  jose + bcryptjs ── JWT auth + password hashing    │
-│  shared/types.ts ── Zod schemas (source of truth) │
-│                     │                              │
-│                     │ Drizzle ORM                  │
-│                     ▼                              │
-│  PostgreSQL (5 tables, 6 enums)                    │
-└────────────────────────────────────────────────────┘
-```
+Browser (http://localhost:5173)
+        │
+        │  Static assets (HTML/JS/CSS)
+        ▼
+┌───────────────────────────────────────────────────────┐
+│  frontend/  — Bun + Vite :5173                        │
+│                                                       │
+│  @tanstack/react-router  ── 11 file-based routes      │
+│  @tanstack/react-query   ── Server state · 60s poll   │
+│  @tanstack/react-table   ── Equipment server-side tbl │
+│  @tanstack/react-form    ── Zod-validated forms       │
+│  shadcn/ui + Tailwind 4  ── 55+ UI components         │
+│  Hono RPC client         ── End-to-end typed API      │
+│  shared/types.ts         ── Zod schemas (mirror copy) │
+│                                                       │
+│  Public assets:                                       │
+│    /LogoGRM.svg                ← header logo          │
+│    /Cloud-Server-Cover-BG.webp ← header background   │
+│    /favicon.svg                                       │
+└──────────────────┬────────────────────────────────────┘
+                   │
+                   │  fetch /api/*  (Vite proxy → :3000)
+                   │  Authorization: Bearer <JWT>
+                   ▼
+┌───────────────────────────────────────────────────────┐
+│  backend/  — Bun + Hono :3000                         │
+│                                                       │
+│  authMiddleware (jose JWT verify)                     │
+│  12 route modules — 53 endpoints                      │
+│  @hono/zod-validator — request validation             │
+│  bcryptjs — password hashing                          │
+│  nodemailer — SMTP email dispatch                     │
+│  shared/types.ts — Zod schemas (source of truth)      │
+│                                                       │
+│  In-memory stores (reset on restart):                 │
+│    store{}      ← general settings                    │
+│    lineStore    ← per-dept LINE token + chatId        │
+│    smtpStore    ← SMTP host/port/auth/from            │
+└──────────────────┬────────────────────────────────────┘
+                   │
+                   │  Drizzle ORM  (postgres driver)
+                   ▼
+┌───────────────────────────────────────────────────────┐
+│  PostgreSQL  — skwc.fortiddns.com:5432/easy           │
+│                                                       │
+│  Tables:  users · rooms · equipment                   │
+│           inspections · maintenance_schedules         │
+│  Enums:   room_type · equipment_category              │
+│           inspection_result · maintenance_type        │
+│           priority · user_role                        │
+└───────────────────────────────────────────────────────┘
 
----
-
-## Backend Stack
-
-| Component | Package | Purpose |
-|-----------|---------|---------|
-| Runtime | **Bun** | JavaScript runtime + package manager |
-| Framework | **Hono** | Lightweight HTTP framework |
-| Validation | **@hono/zod-validator** + **Zod** | Type-safe request validation |
-| ORM | **Drizzle ORM** + **postgres** | Type-safe SQL with PostgreSQL |
-| Auth | **jose** + **bcryptjs** | JWT tokens + password hashing |
-| Migrations | **drizzle-kit** | Schema push + migration generation |
-
-### Database Tables
-| Table | Rows (seeded) | Key Columns |
-|-------|--------------|-------------|
-| `users` | 7 | email, password_hash, role (admin/manager/staff), department, phone |
-| `rooms` | 22 | room_number (unique), building (East/West/North Wing), floor, room_type enum |
-| `equipment` | ~100+ | code (unique "EQ001"), serial_number, warranty_expiry, category enum |
-| `inspections` | 10 | inspector_name, result enum, department |
-| `maintenance_schedules` | 5 | schedule_type enum, priority enum, due_date |
-
-### API Endpoints (46 total)
-| Module | Endpoints | Auth | Key Operations |
-|--------|-----------|------|----------------|
-| Auth | 3 | Login: none, others: JWT | login, logout, me (returns `department` since Phase 6) |
-| Dashboard | 3 | JWT | stats, expiring, status-distribution |
-| Rooms | 5 | JWT | CRUD + list |
-| Equipment | 6 | JWT | CRUD + list + batch-delete |
-| Inspections | 4 | JWT | CRUD (list, create, update, delete) |
-| Maintenance | 5 | JWT | CRUD + complete (list, create, update, complete, delete) |
-| Admin | 3 | JWT | floor-issues, inspection-results, warranty-alerts |
-| Users | 5 | JWT (admin only) | CRUD + role management |
-| Manager | 4 | JWT (manager/admin) | team list, add member, update member, remove member |
-| Notifications | 1 | JWT | aggregated live feed (expired/warning/maintenance/inspection) |
-| Settings | 2 | JWT | read + write general settings (in-memory store) |
-| **LINE Notifications** | **4** | **JWT** | **list dept tokens, upsert token+chatId, test send, delete** |
-| Public | 1 | None | room scan for QR code (mobile) |
-
----
-
-## Frontend Stack
-
-| Component | Package | Purpose |
-|-----------|---------|---------|
-| Build | **Vite.js 8** + TanStack Router plugin | Dev server + file-based route generation |
-| UI | **shadcn/ui** (Radix UI + Tailwind CSS 4) | 55+ components, 12 block components |
-| Routing | **@tanstack/react-router** v1 | File-based routing with `_layout` group |
-| Data Fetching | **@tanstack/react-query** v5 | Caching, loading/error states, invalidation |
-| Tables | **@tanstack/react-table** v8 | Equipment page (server-side data) |
-| Forms | **@tanstack/react-form** + Zod adapter | Login, room registration |
-| API Client | **Hono RPC** (`hono/client`) | End-to-end type safety from backend routes |
-| Query Keys | Centralized **key factory** | 9 domains, prevents cache collisions |
-| Charts | **Recharts** | Dashboard donut + admin bar/pie |
-| QR Codes | **qrcode.react** | QRCodeSVG + canvas PNG download |
-| Notifications | **Sonner** | Toast messages |
-
-### Pages (11 routes)
-| Route | Page | Access | Features |
-|-------|------|--------|---------|
-| `/` | Dashboard | All | 5 KPI cards, Recharts donut, expiring equipment table |
-| `/admin` | Maintenance Schedule | All | Full CRUD inspections + maintenance — dialogs, DropdownMenu, AlertDialog |
-| `/equipment` | Equipment Checklist | All | TanStack Table, CRUD dialogs, batch delete, installDate + notes |
-| `/rooms` | Room Grid | All | Status color dots, search + floor filter |
-| `/rooms/:roomId` | Room Detail | All | Equipment list, Add Equipment dialog, QR Code dialog + PNG download |
-| `/rooms/register` | QR Print | All | TanStack Form, dynamic equipment array, QR generate |
-| `/login` | Login | Public | TanStack Form + Zod, JWT auth, inline error banner |
-| `/users` | User Management | Admin + Manager | **Admin**: TanStack Table full CRUD all roles · **Manager**: "My Team" dept-scoped view (Phase 6) |
-| `/mobile-scan` | Mobile QR Scan | Public | Empty state, error state, room detail + equipment list |
-| `/notifications` | Notifications | All | Live backend feed — expired/warning/maintenance/inspection alerts, 60s auto-refresh |
-| `/settings` | Settings | All (admin sections gated) | API-persisted — property, alert thresholds, appearance, security + **LINE Notifications per dept (Phase 6)** |
-
----
-
-## Richmond Design System
-
-| Token | Value | Usage |
-|-------|-------|-------|
-| Primary navy | `#162839` | Sidebar, buttons, card borders, headings |
-| Amber gold | `#fed488` | Logo badge, admin badge highlight |
-| Background | `#f8f9fa` | App background |
-| Sidebar | `#f1f5f9` | Slate-100 sidebar |
-| Radius | `0.375rem` | All card/input borders |
-
-**Status color pattern (all pages):**
-- Active → `bg-green-50 text-green-700 border-green-200`
-- Warning → `bg-amber-50 text-amber-700 border-amber-200`
-- Expired → `bg-red-50 text-red-700 border-red-200`
-
-**Role badge colors (user management):**
-- Admin → `bg-[#162839] text-white` (navy)
-- Manager → `bg-blue-50 text-blue-700 border-blue-200`
-- Staff → `bg-slate-100 text-slate-600 border-slate-200`
-
-**Typography:** Manrope extrabold headings (`color: #162839`), Inter body.
-
----
-
-## Shared Types (sharedType.ts)
-
-**Zod schemas defined once, used for both backend validation and frontend form validation.**
-
-```
-backend/src/shared/types.ts — SOURCE OF TRUTH
-  ├── 7 enum schemas (roomType, equipmentCategory, inspectionResult, ...)
-  │   └── userRoleEnum: z.enum(['admin', 'manager', 'staff'])  ← includes manager
-  ├── 6 create schemas (createRoom, createEquipment, createInspection, ...)
-  ├── 4 update schemas (updateRoom, updateEquipment, updateInspection★, updateMaintenance★)
-  ├── 5 query schemas (pagination, equipmentQuery, roomQuery, ...)
-  ├── 1 batch schema (batchDelete)
-  └── 18+ inferred TypeScript types
-
-frontend/src/shared/types.ts — MIRROR COPY
-  └── Same schemas + types for frontend form validation and type safety
-      userRoleEnum matches backend — 'admin' | 'manager' | 'staff'
-
-★ = added in gap analysis phase
+External services:
+  LINE Messaging API  api.line.me/v2/bot/message/push
+  LINE Notify (fallback, deprecated)
+  SMTP server  (configurable — Gmail / Office 365 / etc.)
+  Google OAuth  accounts.google.com  →  JWT callback
 ```
 
 ---
 
-## What Changed from the Original
+## 3. Database Schema
 
-| Aspect | Before (Figma export) | After (full-stack) |
-|--------|----------------------|-------------------|
-| Data | `mockData.ts` — static client-side | PostgreSQL with Drizzle ORM |
-| Status logic | Client JS: `daysRemaining < 0` | Server SQL: `CASE WHEN warranty_expiry < CURRENT_DATE` |
-| Layout | Top navigation bar | Sidebar (shadcn/ui SidebarProvider + collapsible) |
-| Routing | react-router v7 | @tanstack/react-router file-based |
-| Forms | `useState` per field | @tanstack/react-form + Zod (login, registration) |
-| Tables | Manual sort/filter/paginate | @tanstack/react-table with server-side data |
-| State | None (static imports) | @tanstack/react-query (caching, loading, errors) |
-| Auth | Fake (navigate to `/`) | JWT-based (jose + bcryptjs) with protected routes; 401 guard skips redirect on login endpoint |
-| RBAC | None | Admin-only CRUD + Manager team management (department-scoped) — role check in UI + server |
-| QR Flow | None | QR → `/mobile-scan?roomId=X` → public API (no auth) |
-| Notifications | None | Live aggregated feed from 4 DB sources, 60s refresh |
-| Settings | None | API-persisted settings (in-memory store on backend) |
-| Inspections | List-only | Full CRUD — create, edit, delete |
-| Maintenance | List + complete | Full CRUD — create, edit, delete, complete |
-| Runtime | Node.js + pnpm | Bun |
+### Tables
 
----
+| Table | Key Columns | Notes |
+|-------|-------------|-------|
+| `users` | id, email (unique), password_hash, name, role (enum), department (varchar 100), phone (varchar 20) | bcrypt hashed; department scopes manager access |
+| `rooms` | id, room_number (unique), building (varchar 50: East/West/North Wing), floor (int), room_type (enum) | CASCADE → equipment |
+| `equipment` | id, code (unique "EQ001"), room_id (FK), equipment_type, brand, model, serial_number (unique), category (enum), install_date, warranty_expiry, notes | Status computed in SQL, not stored |
+| `inspections` | id, equipment_id (FK), inspector_name, department, result (enum), notes, inspected_at | CASCADE delete from equipment |
+| `maintenance_schedules` | id, equipment_id (FK), schedule_type (enum), priority (enum), due_date, completed_at (nullable) | completed_at = null means pending |
 
-## Gap Analysis Summary (Phase 3)
+### Equipment Status (computed SQL, never stored)
 
-After the initial full-stack conversion, a gap analysis identified missing functionality in two phases. All were resolved.
+```sql
+CASE
+  WHEN warranty_expiry < CURRENT_DATE            THEN 'expired'
+  WHEN warranty_expiry <= CURRENT_DATE + 30 days THEN 'warning'
+  ELSE                                                'active'
+END
+```
 
-**Phase 3 — CRUD & Page Completeness**
+### Property Wing Structure
 
-| Area | Gap | Resolution |
-|------|-----|------------|
-| Inspections API | No update or delete | `PUT /api/inspections/:id`, `DELETE /api/inspections/:id` |
-| Maintenance API | No update or delete | `PUT /api/maintenance/:id`, `DELETE /api/maintenance/:id` |
-| Notifications API | No endpoint | `GET /api/notifications` — aggregates expired/warning/maintenance/inspection |
-| Settings API | No endpoint | `GET /api/settings`, `PUT /api/settings` — in-memory store |
-| Admin page | Read-only inspections + maintenance | Full CRUD dialogs (Create/Edit/Delete) + DropdownMenu row actions |
-| Equipment form | Missing `installDate`, `notes` | Both fields added to create/edit dialogs |
-| Mobile scan | No empty/error states | "No Room Selected" and "Room Not Found" states added |
-| Room detail | No way to add equipment or download QR | "Add Equipment" dialog + "QR Code" dialog + PNG download |
-| Notifications page | Pulled from dashboard stats (stale) | Wired to live `useNotifications()` backend feed |
-| Settings page | Local state only (no persistence) | Wired to `useSettings()` + `useUpdateSettings()` via API |
-
-**Phase 4 — Manager Role & Auth**
-
-| Area | Gap | Resolution |
-|------|-----|------------|
-| Manager role | `userRoleEnum` only had `admin`/`staff` | Added `manager` to DB enum, schema, seed, and shared types |
-| Team management | No department-scoped team API | `backend/src/routes/manager.ts` — 4 endpoints, dept-scoped |
-| Team management page | No `/manager` route | `frontend/src/routes/_layout/manager.tsx` — full CRUD UI |
-| Sidebar | No nav item for manager page | Conditional "Management" group (admin + manager roles only) |
-| Auth 401 loop | Wrong password triggered redirect loop | `api.ts` guard: skip redirect when URL contains `/auth/login` |
-| Seed data | Only 1 admin user seeded | 7 users — 1 admin, 2 managers (with departments), 4 staff |
-
-**Phase 5 — Build System Fixes**
-
-`bun run build` (`tsc -b && vite build`) passes with **0 TypeScript errors**, 2696 modules bundled.
-
-| Area | Problem | Resolution |
-|------|---------|------------|
-| Backend exports | `updateInspectionSchema` / `updateMaintenanceSchema` missing from `backend/src/shared/types.ts` — routes imported them but they were never defined | Added both as `.partial()` of their create schemas |
-| Backend unused imports | `jwtVerify`, `like`, `createRoomSchema`, `ilike`, `lt/lte/gt`, `today` flagged as unused in 5 route files | Removed each unused import/variable |
-| Frontend tsconfig | `process` not resolvable when tsc checks backend files via `@backend/*` path alias | Added `"node"` to `tsconfig.app.json` types array |
-| TanStack Form v1 | `validatorAdapter: zodValidator()` no longer exists in `FormOptions` (v0 adapter API) | Removed `validatorAdapter` from login.tsx and rooms.register.tsx — Zod v4 satisfies `StandardSchemaV1` natively |
-| Zod schema type mismatch | `z.string().default('')` gives input type `string \| undefined`, incompatible with form value `string` | Changed `equipmentEntrySchema.notes` to `z.string()` |
-| Hono RPC type depth | 12 chained `.route()` calls create a `UnionToIntersection<Client<ApiRoutes>>` type exceeding TypeScript's instantiation depth → `client: unknown` → cascade implicit-any errors in 6 route files | Cast `client as any` in `api.ts`; added explicit `: any` annotations on affected map-callback params |
-
-**Phase 7 — Property Wing Structure (2026-04-14)**
-
-Grand Richmond Hotel has three wings with fixed floor ranges:
-
-| Wing | Floors | Description |
-|------|--------|-------------|
+| Wing | Floors | Count |
+|------|--------|-------|
 | East Wing | 9–16 | 8 floors |
 | West Wing | 2–8 | 7 floors |
 | North Wing | 9–35 | 27 floors |
 
-| Area | Gap | Resolution |
-|------|-----|------------|
-| Building field type | `building` was stored as integer (1–10) — no semantic meaning | Changed DB column to `varchar(50)`, migrated all rows to `'East Wing'` |
-| Schema & types | `createRoomSchema.building` was `z.number()` | Changed to `buildingEnum = z.enum(['East Wing','West Wing','North Wing'])` in both shared type files |
-| Register form | Building select showed "Building 1–10" numbers; floor select was unconstrained 1–10 | Wing select shows named wings with floor range labels; floor select dynamically scoped to selected wing via `form.Subscribe`; wing change auto-resets floor |
-| Room list filter | Building filter showed numeric options; floor filter unconstrained | Wing filter dropdown with floor range labels; floor filter scoped to selected wing; room card shows `"{Wing} · Floor {n}"` |
-| Query schema | `roomQuerySchema.building` was `z.coerce.number()` | Updated to `buildingEnum.optional()` in both backend and frontend types |
+---
 
-**Phase 6 — User Management Unification + LINE Notifications (2026-04-14)**
+## 4. API Endpoints (53 total)
 
-| Area | Gap | Resolution |
-|------|-----|------------|
-| Team Management page | Separate `/manager` route duplicated team management functionality | Deleted `manager.tsx`; unified into `/users` with role-adaptive views (`AdminUsersView` / `ManagerTeamView`) |
-| User Management RBAC | `/users` was admin-only; managers had no UI access to their team | Added `ManagerTeamView` sub-component — dept-scoped via `GET /api/manager/team` |
-| Sidebar navigation | Two nav items (Team Management + User Management) for overlapping features | Replaced with single "User Management" item visible to admin + manager |
-| `/api/auth/me` missing `department` | Manager's dept was unavailable on frontend, blocking LINE settings scoping | Added `department` to SELECT in `auth.ts` `/me` endpoint |
-| LINE Notifications | No per-department LINE messaging configuration anywhere in the app | 4 new backend endpoints (`GET/PUT /api/settings/line`, `POST /api/settings/line/test`, `DELETE /api/settings/line/:department`) + full settings UI |
-| LINE Notify deprecated | LINE Notify service shut down 2025-03 | Switched to LINE Messaging API push (`api.line.me/v2/bot/message/push`) with Channel Access Token + Group chatId; LINE Notify kept as fallback for token-only configs |
-| Settings page LINE section | No guidance for non-technical managers | Added 6-step Thai-language instructions accordion (links to `manager.line.biz` + `developers.line.biz/console`) |
-| Manager LINE access | Managers could not configure their own dept | Manager role sees single-dept form; admin sees full table of all depts |
+### Auth — `routes/auth.ts`
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| POST | `/api/auth/login` | No | Validate email+password → JWT + user |
+| POST | `/api/auth/logout` | No | Clear session |
+| GET | `/api/auth/me` | JWT | Authenticated user profile incl. `department` |
+| POST | `/api/auth/change-password` | JWT | Verify current pw, bcrypt new pw |
+| GET | `/api/auth/google` | No | Redirect to Google OAuth consent |
+| GET | `/api/auth/google/callback` | No | Exchange code → JWT → redirect to `/auth/callback?token=` |
+
+### Dashboard — `routes/dashboard.ts`
+
+| Method | Path | Returns |
+|--------|------|---------|
+| GET | `/api/dashboard/stats` | `{ totalRooms, totalEquipment, active, warning, expired }` |
+| GET | `/api/dashboard/expiring` | Top 10 equipment sorted by warranty_expiry |
+| GET | `/api/dashboard/status-distribution` | `[{ name, value, color }]` for donut chart |
+
+### Rooms — `routes/rooms.ts`
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/rooms` | List: search, wing, floor, pagination + status counts |
+| GET | `/api/rooms/:id` | Room + all equipment (status computed) |
+| POST | `/api/rooms` | Create room + equipment in one DB transaction |
+| PUT | `/api/rooms/:id` | Update room info |
+| DELETE | `/api/rooms/:id` | Delete room (cascades to equipment) |
+
+### Equipment — `routes/equipment.ts`
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/equipment` | List: search, floor, status, sort, pagination |
+| GET | `/api/equipment/:id` | Single item with computed status |
+| POST | `/api/equipment` | Create with auto-generated code "EQ001" |
+| PUT | `/api/equipment/:id` | Update fields |
+| DELETE | `/api/equipment/:id` | Delete single |
+| POST | `/api/equipment/batch-delete` | Delete by ID array |
+
+### Inspections — `routes/inspections.ts`
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/inspections` | List: search, inspector, result, department filters |
+| POST | `/api/inspections` | Create record |
+| PUT | `/api/inspections/:id` | Update (result, notes, inspector, inspectedAt) |
+| DELETE | `/api/inspections/:id` | Delete |
+
+### Maintenance — `routes/maintenance.ts`
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/maintenance` | List uncompleted schedules |
+| POST | `/api/maintenance` | Create schedule |
+| PUT | `/api/maintenance/:id` | Update (scheduleType, priority, dueDate) |
+| PUT | `/api/maintenance/:id/complete` | Mark done (sets completedAt = now) |
+| DELETE | `/api/maintenance/:id` | Delete |
+
+### Admin Reports — `routes/admin.ts`
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/admin/floor-issues` | Issue count grouped by floor |
+| GET | `/api/admin/inspection-results` | Pass/minor/major distribution |
+| GET | `/api/admin/warranty-alerts` | Expiring within N days |
+
+### Users — `routes/users.ts`
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/api/users` | JWT (admin) | List with search, role, dept filter + roleCounts |
+| GET | `/api/users/:id` | JWT (admin) | Single user detail |
+| POST | `/api/users` | JWT (admin) | Create user (email, password, name, role, dept, phone) |
+| PUT | `/api/users/:id` | JWT (admin) | Update (incl. password reset, role, dept, phone) |
+| DELETE | `/api/users/:id` | JWT (admin) | Delete user |
+
+### Manager Team — `routes/manager.ts`
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/api/manager/team` | JWT (manager/admin) | Manager: own dept; Admin: all or `?department=X` |
+| POST | `/api/manager/team` | JWT (manager/admin) | Add member to dept |
+| PUT | `/api/manager/team/:id` | JWT (manager/admin) | Edit member (same dept validation) |
+| DELETE | `/api/manager/team/:id` | JWT (manager/admin) | Remove member (cannot delete admin or self) |
+
+### Notifications — `routes/notifications.ts`
+
+| Method | Path | Returns |
+|--------|------|---------|
+| GET | `/api/notifications` | Aggregated alerts from 4 DB sources with `roomNumber`, `floor`, `building` |
+
+### Settings — `routes/settings.ts`
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/api/settings` | JWT | Return general settings (in-memory store) |
+| PUT | `/api/settings` | JWT | Update settings fields |
+| GET | `/api/settings/line` | JWT | List all dept LINE configs (incl. chatId) |
+| PUT | `/api/settings/line` | JWT | Upsert dept LINE config |
+| POST | `/api/settings/line/test` | JWT | Send test LINE message to dept group |
+| DELETE | `/api/settings/line/:dept` | JWT | Remove dept LINE config |
+| GET | `/api/settings/smtp` | JWT | SMTP config (password masked as `••••`) |
+| PUT | `/api/settings/smtp` | JWT | Save SMTP config (blank pass = keep existing) |
+| POST | `/api/settings/smtp/test` | JWT | Send test email with sample room/floor/wing data |
+| POST | `/api/settings/dispatch-alerts` | JWT | Query live DB alerts → send to LINE + Email with full room/floor/wing detail |
+
+### Public — `routes/public.ts`
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/api/public/rooms/:id` | None | Room + equipment for QR scan (mobile, no auth) |
 
 ---
 
-## Quick Start
+## 5. Authentication Flow
+
+```
+┌─────────┐     POST /api/auth/login          ┌──────────┐
+│ Browser │ ─────────────────────────────────> │  Hono    │
+│         │  { email, password }               │  /login  │
+│         │ <──────────────── 200 JWT ──────── │          │
+│         │                                    └──────────┘
+│ Store   │  localStorage.setItem('token', jwt)
+│ token   │
+│         │     All subsequent requests:
+│         │  Authorization: Bearer <jwt>
+│         │ ─────────────────────────────────> authMiddleware
+│         │                                    jose.jwtVerify()
+│         │                                    c.set('userId', sub)
+│         │                                    c.set('userRole', role)
+└─────────┘
+
+Google OAuth flow:
+  1. GET /api/auth/google  →  redirect to accounts.google.com
+  2. User consents  →  Google → GET /api/auth/google/callback?code=
+  3. Backend: exchange code → access_token → fetch profile email
+  4. Match email to users table  →  sign JWT  →  redirect to
+     ${FRONTEND_URL}/auth/callback?token=<jwt>
+  5. Frontend /auth/callback: stores token → navigate to /
+
+401 guard (frontend api.ts):
+  • Any 401 response → clear token → window.location = '/login'
+  • EXCEPT /auth/login → wrong password must show error, not redirect
+```
+
+---
+
+## 6. Role-Based Access Control
+
+| Capability | admin | manager | staff |
+|-----------|:-----:|:-------:|:-----:|
+| View all pages | ✅ | ✅ | ✅ |
+| Equipment CRUD | ✅ | ❌ | ❌ |
+| User Management (`/users`) | ✅ full CRUD | ✅ own dept only | ❌ denied |
+| Create / promote admin | ✅ | ❌ | ❌ |
+| Inspections / Maintenance CRUD | ✅ | ❌ | ❌ |
+| Settings — Property + Alerts | ✅ | ❌ | ❌ |
+| Settings — SMTP Email | ✅ | ❌ | ❌ |
+| Settings — LINE Notifications | ✅ all depts | ✅ own dept | read-only |
+| User Management nav visible | ✅ | ✅ | ❌ |
+| Change own password | ✅ | ✅ | ✅ |
+
+---
+
+## 7. Frontend Pages & Routes
+
+| Route | Page | Access | Key Features |
+|-------|------|--------|-------------|
+| `/login` | Login | Public | TanStack Form + Zod · JWT · Google OAuth button · inline error banner |
+| `/auth/callback` | OAuth Callback | Public | Reads `?token=` → localStorage → navigate `/` |
+| `/mobile-scan` | Mobile QR Scan | Public | No-auth room detail; empty + error states |
+| `/` | Dashboard | All | 5 KPI cards · Recharts donut · expiring equipment table |
+| `/rooms` | Room Grid | All | Wing + floor filter · status color bars · search |
+| `/rooms/register` | QR Print | All | TanStack Form · dynamic equipment array · QR code generate + PNG download |
+| `/rooms/:roomId` | Room Detail | All | Equipment list · Add Equipment dialog · QR Code dialog + PNG download |
+| `/equipment` | Equipment Checklist | All | TanStack Table · server-side · CRUD dialogs · batch delete |
+| `/admin` | Maintenance Schedule | All | Full CRUD inspections + maintenance · DropdownMenu · AlertDialog |
+| `/notifications` | Notifications | All | Live feed 4 types · 60s poll · room/floor/wing in description |
+| `/users` | User Management | Admin + Manager | Admin: full CRUD all roles · Manager: dept-scoped team view |
+| `/settings` | Settings | All (gated) | Property · Alerts · Appearance · Security (change pw) · LINE · SMTP |
+
+---
+
+## 8. Notification System
+
+### 8.1 All Channels
+
+| # | Channel | Trigger Source | Delivery | Status |
+|---|---------|---------------|----------|--------|
+| 1 | **In-App — Expired** | `warranty_expiry < CURRENT_DATE` | HTTP poll 60 s | ✅ Full |
+| 2 | **In-App — Warning** | Expiry within 30 days | HTTP poll 60 s | ✅ Full |
+| 3 | **In-App — Overdue Maintenance** | `due_date < today AND completed_at IS NULL` | HTTP poll 60 s | ✅ Full |
+| 4 | **In-App — Major Inspection** | `result='major'` in last 7 days | HTTP poll 60 s | ✅ Full |
+| 5 | **LINE Messaging API** | Manual test · `dispatch-alerts` | LINE push API | ✅ Config + Send |
+| 6 | **Email (SMTP)** | Manual test · `dispatch-alerts` | Nodemailer | ✅ Config + Send |
+
+### 8.2 Notification Data Structure
+
+Every notification includes **room number, floor, and wing** (building):
+
+```typescript
+interface Notification {
+  id:            string;    // "expired-42", "warning-7", "maintenance-3", "inspection-9"
+  type:          'expired' | 'warning' | 'maintenance' | 'inspection' | 'info';
+  title:         string;    // "Warranty Expired — Air Conditioner"
+  description:   string;    // "Room 901 · East Wing Fl.9 · Samsung · 15 days overdue"
+  roomNumber?:   string;    // "901"
+  floor?:        number;    // 9
+  building?:     string;    // "East Wing"
+  equipmentType?: string;   // "Air Conditioner"
+  daysRemaining?: number;   // negative = overdue
+  createdAt:     string;    // ISO timestamp
+  read:          boolean;
+}
+```
+
+### 8.3 LINE Message Template (ส่งข้อมูลจริง)
+
+```
+🏨 Asset Ledger — Grand Richmond Hotel
+📋 รายงานแจ้งเตือน (3 รายการ)
+─────────────────────
+1. 🔴 หมดประกัน
+   📦 เครื่องปรับอากาศ
+   🚪 ห้อง 901  |  ชั้น 9  |  East Wing
+   ℹ️  หมดแล้ว 15 วัน
+
+2. 🟡 ใกล้หมดประกัน
+   📦 โทรทัศน์
+   🚪 ห้อง 512  |  ชั้น 5  |  West Wing
+   ℹ️  เหลือ 8 วัน
+
+3. 🔧 ซ่อมบำรุงเกินกำหนด
+   📦 ระบบสปริงเกลอร์
+   🚪 ห้อง 1203  |  ชั้น 12  |  North Wing
+   ℹ️  monthly · Priority: high · Due: 2026-04-10
+─────────────────────
+Asset Ledger System
+```
+
+LINE routing logic:
+- `chatId` set → **LINE Messaging API** `POST api.line.me/v2/bot/message/push`
+- `chatId` empty → **LINE Notify** fallback (deprecated, token-only)
+
+### 8.4 Email Template (HTML table พร้อม ห้อง/ชั้น/ตึก)
+
+```
+Subject: ⚠️ แจ้งเตือน 3 รายการ — Asset Ledger · 14 เมษายน 2569
+
+┌──────────────────────────────────────────────────────────────┐
+│  🏨 Asset Ledger — รายงานแจ้งเตือน          [header #162839] │
+│  Grand Richmond Hotel · 14 เมษายน 2569                       │
+├──────────────────────────────────────────────────────────────┤
+│  สถานะ      │ อุปกรณ์        │ ห้อง    │ ชั้น │ ตึก/Wing    │
+├─────────────┼────────────────┼─────────┼──────┼─────────────┤
+│ 🔴 หมดประกัน│ เครื่องปรับอากาศ│ ห้อง 901│  9   │ East Wing   │
+│ 🟡 ใกล้หมด  │ โทรทัศน์        │ ห้อง 512│  5   │ West Wing   │
+│ 🔧 ซ่อมบำรุง│ ระบบสปริงเกลอร์ │ห้อง 1203│ 12   │ North Wing  │
+├──────────────────────────────────────────────────────────────┤
+│  พบ 3 รายการที่ต้องดำเนินการ  │  Grand Richmond Hotel         │
+└──────────────────────────────────────────────────────────────┘
+```
+
+### 8.5 dispatch-alerts Flow
+
+```
+POST /api/settings/dispatch-alerts { to?: email }
+  │
+  ├── fetchLiveAlerts()  ← queries all 4 DB sources
+  │     expired · warning · overdue_maintenance · major_inspection
+  │     each row includes: equipmentType, roomNumber, floor, building
+  │
+  ├── LINE (all enabled depts in lineStore)
+  │     buildLineMessage(alerts)  →  send via LINE Messaging API / Notify
+  │
+  └── SMTP (if smtpStore configured)
+        buildEmailHtml(alerts)   →  nodemailer.sendMail()
+        to: request.to || smtpStore.fromEmail
+```
+
+---
+
+## 9. QR Code Flow
+
+```
+[Room Registration Page]
+  ↓ Admin fills Room + Equipment form
+  ↓ POST /api/rooms  (creates room + equipment in one transaction)
+  ↓ Response: { id: 42 }
+  ↓ QRCodeSVG renders:  http://localhost:5173/mobile-scan?roomId=42
+  ↓ Admin downloads PNG (canvas → toDataURL)
+
+[Maintenance Staff scans QR]
+  ↓ Opens /mobile-scan?roomId=42
+  ↓ GET /api/public/rooms/42  (NO auth required)
+  ↓ Displays: room number · floor · wing · all equipment + status
+```
+
+---
+
+## 10. Data Flow (React Query + Hono RPC)
+
+```
+React Component
+  → useQuery({ queryKey: ['rooms', params], queryFn })
+      → api.rooms.$get({ query: params })   ← Hono RPC typed client
+          → fetch('/api/rooms?...')
+              → authMiddleware verifies JWT
+              → route handler queries PostgreSQL via Drizzle ORM
+              → returns JSON
+          ← typed response
+      ← cached by React Query (staleTime, gcTime)
+  → renders data / loading skeleton / error state
+
+Mutation (create / update / delete):
+  → useMutation({ mutationFn })
+      → api.rooms.$post({ json: body })
+          → POST /api/rooms
+              → zValidator validates body against Zod schema
+              → DB insert / update / delete
+      ← onSuccess: queryClient.invalidateQueries(['rooms'])
+          → React Query refetches → UI updates
+```
+
+---
+
+## 11. Shared Types Architecture
+
+```
+backend/src/shared/types.ts  ← SOURCE OF TRUTH
+  │
+  ├── Enums:        roomType · equipmentStatus · equipmentCategory
+  │                 inspectionResult · maintenanceType · priority
+  │                 userRoleEnum (admin | manager | staff)
+  │                 buildingEnum (East Wing | West Wing | North Wing)
+  │
+  ├── Create:       createRoom · createEquipment · createRoomWithEquipment
+  │                 createInspection · createMaintenance · login
+  │
+  ├── Update:       updateInspection · updateMaintenance
+  │
+  ├── Query:        pagination · equipmentQuery · roomQuery · inspectionQuery
+  │
+  └── Types:        RoomType · Building · EquipmentStatus · EquipmentCategory
+                    InspectionResult · UserRole · CreateEquipment · etc.
+
+frontend/src/shared/types.ts  ← MIRROR COPY
+  └── Same schemas — used by @tanstack/react-form + useQuery type params
+```
+
+---
+
+## 12. Richmond Design System
+
+| Token | Value | Usage |
+|-------|-------|-------|
+| Primary navy | `#162839` | Sidebar · buttons · headings · SMTP header |
+| Amber gold | `#fed488` | Logo badge · admin badge · email header text |
+| Background | `#f8f9fa` | App + email body background |
+| Sidebar | `#f1f5f9` | Slate-100 sidebar fill |
+| Radius | `0.375rem` | All card / input borders |
+
+**Status colors (consistent across all pages + email):**
+
+| Status | Classes |
+|--------|---------|
+| Active | `bg-green-50 text-green-700 border-green-200` |
+| Warning | `bg-amber-50 text-amber-700 border-amber-200` |
+| Expired | `bg-red-50 text-red-700 border-red-200` |
+
+**Role badge colors:**
+
+| Role | Style |
+|------|-------|
+| admin | `bg-[#162839] text-[#fed488]` (navy + amber) |
+| manager | `bg-blue-50 text-blue-700 border-blue-200` |
+| staff | `bg-slate-100 text-slate-600 border-slate-200` |
+
+**Typography:** Manrope extrabold headings (`color: #162839`), Inter body.
+
+**Site Header:**  
+`Cloud-Server-Cover-BG.webp` background → `bg-slate-50/80 backdrop-blur-md` overlay →  
+`justify-between`: left = SidebarTrigger + Breadcrumb · right = `LogoGRM.svg`
+
+---
+
+## 13. Seed Data (7 users)
+
+| Email | Password | Role | Department |
+|-------|----------|------|------------|
+| `admin@hotelguard.com` | `admin123` | admin | — |
+| `manager.tech@richmond.com` | `manager123` | manager | Technical Department |
+| `manager.house@richmond.com` | `manager123` | manager | Housekeeping Department |
+| `staff1.tech@richmond.com` | `staff123` | staff | Technical Department |
+| `staff2.tech@richmond.com` | `staff123` | staff | Technical Department |
+| `staff1.house@richmond.com` | `staff123` | staff | Housekeeping Department |
+| `staff2.house@richmond.com` | `staff123` | staff | Housekeeping Department |
+
+---
+
+## 14. Quick Start
 
 ### Prerequisites
-1. **Bun** installed: `curl -fsSL https://bun.sh/install | bash`
-2. **PostgreSQL** running (locally or Docker)
+- **Bun** — `curl -fsSL https://bun.sh/install | bash`
+- **PostgreSQL** — running locally or via Docker / remote
+
+### .env (backend/.env)
+```env
+DATABASE_URL=postgresql://user:pass@host:5432/dbname
+JWT_SECRET=change-this-in-production
+PORT=3000
+GOOGLE_CLIENT_ID=...
+GOOGLE_CLIENT_SECRET=...
+BACKEND_URL=http://localhost:3000
+FRONTEND_URL=http://localhost:5173
+```
 
 ### Run
-
 ```bash
-# Terminal 1 — Backend API (port 3000)
+# Terminal 1 — Backend (port 3000)
 cd backend
-cp .env.example .env           # Edit DATABASE_URL + JWT_SECRET
 bun install
-bun db:push                    # Create tables + enums
-bun db:seed                    # Seed 7 users (admin@hotelguard.com / admin123, manager.tech@richmond.com / manager123, ...)
-bun dev                        # http://localhost:3000
+bun db:push      # create tables + enums in PostgreSQL
+bun db:seed      # seed 22 rooms, ~100 equipment, 7 users
+bun dev          # http://localhost:3000 (--watch)
 
 # Terminal 2 — Frontend (port 5173)
 cd frontend
 bun install
-bun dev                        # http://localhost:5173 (proxies /api → :3000)
+bun dev          # http://localhost:5173 (proxies /api → :3000)
 ```
 
 ### Verify
-1. `curl http://localhost:3000/api/health` → `{"status":"ok",...}`
-2. Open http://localhost:5173/login
-3. Login with `admin@hotelguard.com` / `admin123`
-4. Dashboard loads with real data from PostgreSQL
+```bash
+curl http://localhost:3000/api/health       # → {"status":"ok"}
+# Open http://localhost:5173/login
+# admin@hotelguard.com / admin123
+```
 
 ---
 
-## TypeScript Check
+## 15. Phase History
 
-Production build passes with zero errors:
-```bash
-cd frontend && bun run build   # tsc -b && vite build — 0 errors, 2696 modules
-```
+| Phase | Date | Summary |
+|-------|------|---------|
+| **1** | Early | Full-stack conversion: Hono backend · Drizzle ORM · TanStack Router + Query + Form |
+| **2** | Early | Richmond design system: navy #162839 · amber #fed488 · Manrope · status badges |
+| **3** | Early | Gap analysis: CRUD completion · Notifications API · Settings API · Room detail QR |
+| **4** | Early | Manager role: dept-scoped team API · manager page · 401 loop fix · 7-user seed |
+| **5** | Early | Build system: tsc -b 0 errors · missing schema exports · Hono RPC depth workaround |
+| **6** | 2026-04-14 | Unified User Management (`/users`) · LINE Messaging API per-dept · `auth/me` dept fix |
+| **7** | 2026-04-14 | Wing structure: East/West/North Wing with floor ranges · building → varchar(50) |
+| **8** | 2026-04-14 | Header branding: BG image + LogoGRM.svg + justify-between layout |
+| **9** | 2026-04-14 | SMTP email: nodemailer · 3 endpoints · `dispatch-alerts` with room/floor/wing · LINE template fix |
 
-> **`tsc -b` vs `tsc --noEmit` (root):** The root `tsconfig.json` has `files: []`, so
-> `tsc --noEmit` checks nothing. Real type safety comes from `bun run build` which runs
-> `tsc -b tsconfig.app.json` — stricter, checks all source files.
+---
 
-Key fixes applied across all phases:
+## 16. Known Limitations / Future Work
 
-**Phase 1–3:**
-- `backend/src/db/seed.ts` — `randomItem<T>(arr: readonly T[])` for `as const` arrays
-- `backend/src/routes/auth.ts` — `Hono<{ Variables: { userId: string; userRole: string } }>` for typed `c.get()`
-- `frontend/src/shared/types.ts` — `userRoleEnum` updated to `['admin','manager','staff']`
-
-**Phase 4:**
-- `frontend/src/routes/_layout/manager.tsx` — removed redundant `beforeLoad`
-- `frontend/src/routes/_layout/manager.tsx` — `max-w-[80px]` → `max-w-20`
-
-**Phase 6:**
-- `frontend/src/routes/_layout/manager.tsx` — deleted entirely (unified into users.tsx)
-- `frontend/src/routes/_layout/users.tsx` — full rewrite: `AdminUsersView` + `ManagerTeamView` + `UsersPage` router
-- `frontend/src/components/app-sidebar.tsx` — removed `managerNavItems`/`adminNavItems`; single `managementNavItems` for admin + manager
-- `backend/src/routes/auth.ts` — added `department` to `/api/auth/me` SELECT
-- `backend/src/routes/settings.ts` — added `lineStore` + 4 LINE endpoints; `POST /line/test` registered before `DELETE /line/:department` to prevent wildcard conflict
-- `frontend/src/routes/_layout/settings.tsx` — LINE section with `authFetch` helper, `useLineSettings`/`useUpsertLine`/`useDeleteLine`/`useTestLine` hooks, 6-step Thai instructions accordion
-
-**Phase 5 (build system):**
-- `backend/src/shared/types.ts` — added `updateInspectionSchema`, `updateMaintenanceSchema`
-- 5 backend route files — removed unused imports/variables
-- `frontend/tsconfig.app.json` — added `"node"` to types for `process` resolution
-- `frontend/src/shared/types.ts` — `equipmentEntrySchema.notes`: `.default('')` → `z.string()`
-- `login.tsx`, `rooms.register.tsx` — removed `validatorAdapter: zodValidator()` (TanStack Form v1 native Zod)
-- `frontend/src/lib/api.ts` — `client as any` workaround for Hono 12-route `UnionToIntersection` depth limit
-- 6 route files — explicit `: any` on map-callback params (cascade from api.ts)
+| Area | Current State | Future |
+|------|--------------|--------|
+| Settings persistence | In-memory — lost on server restart | Persist to PostgreSQL table |
+| LINE / SMTP persistence | In-memory store | Persist to PostgreSQL |
+| Auto-trigger alerts | Manual dispatch only (button in Settings) | Background job / cron on backend |
+| Seed wing assignment | All 22 seeded rooms default to `'East Wing'` | Distribute across correct wings |
+| Admin floor-issues chart | Groups by bare floor number | Group by wing + floor |
+| Equipment wing filter | Filter by floor only | Add wing/building filter |
+| Room detail wing badge | Floor shown without wing | Add wing badge next to floor |
+| Read/unread tracking | `read: false` always; no persist | Mark-as-read stored in DB or localStorage |
+| Hono RPC type depth | 12-route chain → `UnionToIntersection` overflow → `client as any` | Split chain into ≤8 groups |
+| Monorepo shared types | Manual mirror copy of `shared/types.ts` | Workspace package |
+| LINE LINE Notify | Deprecated 2025-03; kept as fallback | Remove fallback, require chatId |

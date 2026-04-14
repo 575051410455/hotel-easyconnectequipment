@@ -482,3 +482,89 @@ Grand Richmond Hotel has three named wings with fixed floor ranges:
 - [ ] Admin dashboard floor-issues chart: group by wing instead of bare floor number
 - [ ] Equipment query: add wing filter (currently filters by floor only)
 - [ ] Room detail page: show wing badge alongside floor number
+
+---
+
+## Phase 9 — SMTP Email Notifications (To-Do List)
+
+**Completed 2026-04-14**
+
+Admin-only SMTP configuration with test-send capability added to the Settings page.
+
+### Notification channels — complete list
+
+| # | Channel | Trigger | Delivery | Status |
+|---|---------|---------|----------|--------|
+| 1 | **In-App — Expired Warranty** | `warranty_expiry < CURRENT_DATE` | HTTP poll 60 s | ✅ Full |
+| 2 | **In-App — Warning (expiring soon)** | Within 30 days of expiry | HTTP poll 60 s | ✅ Full |
+| 3 | **In-App — Overdue Maintenance** | `due_date < today AND completed_at IS NULL` | HTTP poll 60 s | ✅ Full |
+| 4 | **In-App — Major Inspection** | `result = 'major'` in last 7 days | HTTP poll 60 s | ✅ Full |
+| 5 | **LINE Messaging API** | Manual test / future auto-trigger | LINE push API | ✅ Config + Test · ⚠️ no auto-trigger |
+| 6 | **Email (SMTP)** | Manual test / future auto-trigger | Nodemailer SMTP | ✅ Config + Test · ⚠️ no auto-trigger |
+
+### AppNotification type
+```typescript
+interface AppNotification {
+  id: string;                  // "expired-{id}", "warning-{id}", "maintenance-{id}", "inspection-{id}"
+  type: 'expired' | 'warning' | 'maintenance' | 'inspection' | 'info';
+  title: string;
+  description: string;
+  roomNumber?: string;
+  equipmentType?: string;
+  daysRemaining?: number;
+  createdAt: string;
+  read: boolean;               // computed; mark-as-read not yet persisted
+}
+```
+
+### SMTP tasks completed
+
+- [x] Install `nodemailer` + `@types/nodemailer` in backend
+- [x] `SmtpConfig` in-memory store: host, port, secure, user, pass, fromName, fromEmail
+- [x] `GET /api/settings/smtp` — return config (password returned as `••••`; never sends real value)
+- [x] `PUT /api/settings/smtp` — save full config; `zValidator` with `smtpUpsertSchema`
+- [x] `POST /api/settings/smtp/test` — send HTML+text test email via `nodemailer.createTransport`
+- [x] Frontend `SmtpSettingsSection` component (admin only):
+  - Status banner: green "configured" / amber "not configured yet"
+  - Fields: Host, Port, Encryption toggle (STARTTLS/SSL), Username, Password (show/hide), From Name, From Email
+  - "Save SMTP Settings" button — disabled until user makes a change (`dirty` flag)
+  - "Send Test" field + button — visible only when `configured === true`
+  - Gmail and Office 365 placeholder hints
+- [x] SMTP card added to `SettingsPage` — admin only, below LINE Notifications
+
+### Pending / future
+
+- [ ] Auto-trigger: background job to push SMTP email + LINE when alerts fire (expired/overdue/major)
+- [ ] Persist SMTP config in PostgreSQL (currently in-memory, lost on restart)
+- [ ] CC / BCC recipients list per alert type
+- [ ] Email templates per alert type (not just generic test template)
+
+---
+
+## Phase 8 — Header Branding (To-Do List)
+
+**Completed 2026-04-14**
+
+Grand Richmond Hotel branding applied to the top site header.
+
+### Changes made
+
+| File | Change |
+|------|--------|
+| `frontend/src/components/site-header.tsx` | Background image `Cloud-Server-Cover-BG.webp` via `backgroundImage` inline style |
+| `frontend/src/components/site-header.tsx` | Semi-transparent overlay (`bg-slate-50/80 backdrop-blur-md`) for text readability |
+| `frontend/src/components/site-header.tsx` | `justify-between` layout — breadcrumb left, `LogoGRM.svg` right |
+| `frontend/public/` | `Cloud-Server-Cover-BG.webp` + `LogoGRM.svg` already present |
+
+### Tasks completed
+
+- [x] Header background: `Cloud-Server-Cover-BG.webp` (`backgroundSize: cover`, `backgroundPosition: center`)
+- [x] Readability overlay: `absolute inset-0 bg-slate-50/80 backdrop-blur-md`
+- [x] Layout: `justify-between` — left (trigger + separator + breadcrumb) / right (logo)
+- [x] Logo: `<img src="/LogoGRM.svg" alt="Grand Richmond Hotel" className="h-8 w-auto object-contain" />`
+- [x] Removed static `bg-slate-50/85` class from header (replaced by overlay + background image)
+
+### Pending / future
+
+- [ ] Mobile: verify header logo scales correctly on narrow screens
+- [ ] Dark mode: overlay opacity may need adjustment if dark theme is added
