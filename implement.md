@@ -2,7 +2,7 @@
 
 > All files referenced below have been implemented and verified working.  
 > **Design System:** Richmond Hotel (Google Stitch) — primary `#162839` navy, amber gold `#fed488`  
-> Last verified: 2026-04-14 (Phase 6 — 2026-04-14). This document serves as a guide for understanding
+> Last verified: 2026-04-14 (Phase 7 — 2026-04-14). This document serves as a guide for understanding
 > the codebase, running the project, and extending it.
 
 ---
@@ -946,9 +946,43 @@ All TypeScript errors that surfaced in `tsc -b` (project build mode) resolved. `
   - Token masking (`••••1234`), copy button, show/hide toggle
   - Delete confirm via `AlertDialog`
 
+### Phase 7 — Property Wing Structure (2026-04-14)
+
+Grand Richmond Hotel is divided into three named wings, each with a defined floor range:
+
+| Wing | Floors | Count |
+|------|--------|-------|
+| East Wing | 9–16 | 8 floors |
+| West Wing | 2–8 | 7 floors |
+| North Wing | 9–35 | 27 floors |
+
+#### Changes applied
+
+- [x] **DB migration**: `ALTER TABLE rooms ALTER COLUMN building TYPE varchar(50) USING CASE WHEN building=1 THEN 'East Wing' ... END` — all existing rows set to `'East Wing'`
+- [x] **`backend/src/db/schema.ts`**: `building` changed from `integer()` to `varchar(50)` with default `'East Wing'`
+- [x] **`backend/src/shared/types.ts`**: Added `buildingEnum = z.enum(['East Wing','West Wing','North Wing'])` and `Building` type; `createRoomSchema.building` updated; `roomQuerySchema.building` updated to `buildingEnum.optional()`
+- [x] **`frontend/src/shared/types.ts`**: Mirror of backend — same `buildingEnum`, `Building` type, `createRoomSchema`, `roomQuerySchema`
+- [x] **`frontend/src/hooks/useRooms.ts`**: `building` query param passed as string (was `.toString()` of a number)
+- [x] **`frontend/src/routes/_layout/rooms.register.tsx`**: Wing select (East/West/North Wing with floor ranges in label); floor select uses `form.Subscribe` to watch selected wing and show only valid floors; wing change auto-resets floor to wing's first floor
+- [x] **`frontend/src/routes/_layout/rooms.index.tsx`**: Wing filter dropdown (with floor range labels); floor filter scoped to selected wing; wing change resets floor filter; room card shows `"{Wing} · Floor {n}"`
+
+#### Floor range constants (frontend)
+
+```typescript
+const WING_FLOORS: Record<Building, number[]> = {
+  'East Wing':  Array.from({ length: 8  }, (_, i) => i + 9),  // 9–16
+  'West Wing':  Array.from({ length: 7  }, (_, i) => i + 2),  // 2–8
+  'North Wing': Array.from({ length: 27 }, (_, i) => i + 9),  // 9–35
+};
+```
+
 ### Future / Optional
 - [ ] Persist LINE notification settings in PostgreSQL (currently in-memory, lost on server restart)
 - [ ] Persist settings in PostgreSQL (currently in-memory)
+- [ ] Seed data: assign existing seeded rooms to correct wings (currently all `'East Wing'`)
+- [ ] Admin floor-issues chart: group by wing name instead of bare floor number
+- [ ] Equipment query: add wing/building filter alongside existing floor filter
+- [ ] Room detail page: display wing badge next to floor number
 - [ ] Trigger LINE Messaging API push from backend on warranty expiry / maintenance due events
 - [ ] Monorepo workspace for shared types (instead of manual mirror copy)
 - [ ] Drizzle migration files for production deployments

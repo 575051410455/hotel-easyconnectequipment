@@ -2,7 +2,7 @@
 
 > **Design System:** Richmond Hotel Equipment System (Google Stitch, ID: `8150278289610378105`)
 > **Brand:** Asset Ledger / Grand Richmond Hotel
-> Last updated: 2026-04-13
+> Last updated: 2026-04-14
 
 ---
 
@@ -117,7 +117,7 @@ rooms ──< equipment ──< inspections
 
 | Table | Columns | Key Features |
 |-------|---------|-------------|
-| **rooms** | id, room_number (UNIQUE), floor, room_type (enum), created_at, updated_at | ON DELETE CASCADE to equipment |
+| **rooms** | id, room_number (UNIQUE), building (varchar: East Wing/West Wing/North Wing), floor, room_type (enum), created_at, updated_at | ON DELETE CASCADE to equipment |
 | **equipment** | id, code (UNIQUE "EQ001"), room_id (FK), equipment_type, brand, model, serial_number (UNIQUE), category (enum), install_date, warranty_expiry, notes, created_at, updated_at | Status computed via SQL, not stored |
 | **inspections** | id, equipment_id (FK), inspector_name, department, result (enum), notes, inspected_at, created_at | CASCADE delete from equipment |
 | **maintenance_schedules** | id, equipment_id (FK), schedule_type (enum), priority (enum), due_date, completed_at (nullable), created_at | completed_at marks done |
@@ -450,3 +450,35 @@ Design source: Google Stitch project `stitch_richmond_hotel_equipment_system` (I
 | Settings persistence | Low | In-memory store resets on server restart | ⚠️ Acceptable |
 | Port conflicts | Low | Backend defaults to PORT=3000 via `.env` | ✅ Resolved |
 | Notifications freshness | Low | Auto-refetch every 60s via `refetchInterval` | ✅ Implemented |
+| Wing/floor constraint mismatch | Medium | Floor select dynamically filtered by wing; backend accepts any int | ✅ Client-side only |
+
+---
+
+## Phase 7 — Property Wing Structure (To-Do List)
+
+**Completed 2026-04-14**
+
+Grand Richmond Hotel has three named wings with fixed floor ranges:
+
+| Wing | Floors | Notes |
+|------|--------|-------|
+| East Wing | 9–16 | 8 floors |
+| West Wing | 2–8 | 7 floors |
+| North Wing | 9–35 | 27 floors |
+
+### Tasks completed
+
+- [x] Change `building` DB column from `integer` to `varchar(50)` — existing rows migrated to `'East Wing'`
+- [x] Add `buildingEnum` Zod schema `z.enum(['East Wing', 'West Wing', 'North Wing'])` to both shared type files
+- [x] Update `createRoomSchema.building` from `z.number()` to `buildingEnum`
+- [x] Update `roomQuerySchema.building` from `z.coerce.number()` to `buildingEnum.optional()`
+- [x] Export `Building` TypeScript type from both shared type files
+- [x] Room registration form: wing select replaces number select; floor select dynamically filtered by wing using `form.Subscribe`; wing change auto-resets floor to first valid floor of that wing
+- [x] Room list page: wing filter replaces numeric building filter; floor filter scoped to selected wing; room card displays `"{Wing} · Floor {n}"`; wing change resets floor filter
+
+### Pending / future
+
+- [ ] Seed data: update seeded rooms to reflect correct wing assignments
+- [ ] Admin dashboard floor-issues chart: group by wing instead of bare floor number
+- [ ] Equipment query: add wing filter (currently filters by floor only)
+- [ ] Room detail page: show wing badge alongside floor number

@@ -29,7 +29,7 @@ export const userRoleEnum = pgEnum('user_role', ['admin', 'manager', 'staff']);
 export const rooms = pgTable('rooms', {
   id: serial('id').primaryKey(),
   roomNumber: varchar('room_number', { length: 10 }).unique().notNull(),
-  building: integer('building').notNull().default(1),
+  building: varchar('building', { length: 50 }).notNull().default('East Wing'),
   floor: integer('floor').notNull(),
   roomType: roomTypeEnum('room_type').notNull(),
   createdAt: timestamp('created_at').defaultNow(),

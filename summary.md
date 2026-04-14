@@ -1,6 +1,6 @@
 # Summary: Asset Ledger — Grand Richmond Hotel Equipment System
 
-> **Status: Fully operational** — Last verified 2026-04-14 (Phase 6)
+> **Status: Fully operational** — Last verified 2026-04-14 (Phase 7)
 
 ## Overview
 
@@ -64,7 +64,7 @@ Converted a **frontend-only Figma prototype** into a **full-stack application** 
 | Table | Rows (seeded) | Key Columns |
 |-------|--------------|-------------|
 | `users` | 7 | email, password_hash, role (admin/manager/staff), department, phone |
-| `rooms` | 22 | room_number (unique), floor, room_type enum |
+| `rooms` | 22 | room_number (unique), building (East/West/North Wing), floor, room_type enum |
 | `equipment` | ~100+ | code (unique "EQ001"), serial_number, warranty_expiry, category enum |
 | `inspections` | 10 | inspector_name, result enum, department |
 | `maintenance_schedules` | 5 | schedule_type enum, priority enum, due_date |
@@ -232,6 +232,24 @@ After the initial full-stack conversion, a gap analysis identified missing funct
 | TanStack Form v1 | `validatorAdapter: zodValidator()` no longer exists in `FormOptions` (v0 adapter API) | Removed `validatorAdapter` from login.tsx and rooms.register.tsx — Zod v4 satisfies `StandardSchemaV1` natively |
 | Zod schema type mismatch | `z.string().default('')` gives input type `string \| undefined`, incompatible with form value `string` | Changed `equipmentEntrySchema.notes` to `z.string()` |
 | Hono RPC type depth | 12 chained `.route()` calls create a `UnionToIntersection<Client<ApiRoutes>>` type exceeding TypeScript's instantiation depth → `client: unknown` → cascade implicit-any errors in 6 route files | Cast `client as any` in `api.ts`; added explicit `: any` annotations on affected map-callback params |
+
+**Phase 7 — Property Wing Structure (2026-04-14)**
+
+Grand Richmond Hotel has three wings with fixed floor ranges:
+
+| Wing | Floors | Description |
+|------|--------|-------------|
+| East Wing | 9–16 | 8 floors |
+| West Wing | 2–8 | 7 floors |
+| North Wing | 9–35 | 27 floors |
+
+| Area | Gap | Resolution |
+|------|-----|------------|
+| Building field type | `building` was stored as integer (1–10) — no semantic meaning | Changed DB column to `varchar(50)`, migrated all rows to `'East Wing'` |
+| Schema & types | `createRoomSchema.building` was `z.number()` | Changed to `buildingEnum = z.enum(['East Wing','West Wing','North Wing'])` in both shared type files |
+| Register form | Building select showed "Building 1–10" numbers; floor select was unconstrained 1–10 | Wing select shows named wings with floor range labels; floor select dynamically scoped to selected wing via `form.Subscribe`; wing change auto-resets floor |
+| Room list filter | Building filter showed numeric options; floor filter unconstrained | Wing filter dropdown with floor range labels; floor filter scoped to selected wing; room card shows `"{Wing} · Floor {n}"` |
+| Query schema | `roomQuerySchema.building` was `z.coerce.number()` | Updated to `buildingEnum.optional()` in both backend and frontend types |
 
 **Phase 6 — User Management Unification + LINE Notifications (2026-04-14)**
 

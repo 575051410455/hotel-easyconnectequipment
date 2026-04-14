@@ -3,6 +3,7 @@ import { z } from 'zod';
 // ── Enums ──────────────────────────────────────────────────────────────────────
 
 export const roomTypeEnum = z.enum(['Standard', 'Deluxe', 'Suite']);
+export const buildingEnum = z.enum(['East Wing', 'West Wing', 'North Wing']);
 export const equipmentStatusEnum = z.enum(['active', 'warning', 'expired']);
 export const equipmentCategoryEnum = z.enum([
   'appliances',
@@ -20,7 +21,7 @@ export const userRoleEnum = z.enum(['admin', 'manager', 'staff']);
 
 export const createRoomSchema = z.object({
   roomNumber: z.string().min(1).max(10),
-  building: z.number().int().min(1).max(99),
+  building: buildingEnum,
   floor: z.number().int().min(1).max(99),
   roomType: roomTypeEnum,
 });
@@ -152,7 +153,7 @@ export const equipmentQuerySchema = paginationSchema.extend({
 
 export const roomQuerySchema = paginationSchema.extend({
   search: z.string().optional(),
-  building: z.coerce.number().int().optional(),
+  building: buildingEnum.optional(),
   floor: z.coerce.number().int().optional(),
 });
 
@@ -174,6 +175,7 @@ export const batchDeleteSchema = z.object({
 // ── Inferred TypeScript Types ──────────────────────────────────────────────────
 
 export type RoomType = z.infer<typeof roomTypeEnum>;
+export type Building = z.infer<typeof buildingEnum>;
 export type EquipmentStatus = z.infer<typeof equipmentStatusEnum>;
 export type EquipmentCategory = z.infer<typeof equipmentCategoryEnum>;
 export type InspectionResult = z.infer<typeof inspectionResultEnum>;
