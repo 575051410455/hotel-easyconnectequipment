@@ -1,0 +1,195 @@
+@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap");
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ─────────────────────────────────────────────
+   Asset Ledger — Richmond Hotel Design System
+   Source: Google Stitch / Richmond Hotel Equipment System
+   Primary:   #162839  (deep navy)
+   Secondary: #775a19  (amber gold)
+   Secondary-container: #fed488 (light gold)
+   Fonts: Manrope (headings) + Inter (body)
+───────────────────────────────────────────── */
+
+:root {
+  /* Surface & background */
+  --background:        #f8f9fa;
+  --foreground:        #1c2432;
+
+  --card:              #ffffff;
+  --card-foreground:   #1c2432;
+
+  --popover:           #ffffff;
+  --popover-foreground:#1c2432;
+
+  /* Primary — deep navy */
+  --primary:           #162839;
+  --primary-foreground:#ffffff;
+
+  /* Secondary — amber gold */
+  --secondary:         #f1f5f9;
+  --secondary-foreground:#1c2432;
+
+  /* Muted — slate-100 */
+  --muted:             #f1f5f9;
+  --muted-foreground:  #64748b;
+
+  /* Accent — light gold (secondary-container) */
+  --accent:            #fef3c7;
+  --accent-foreground: #775a19;
+
+  /* Destructive — error */
+  --destructive:       #b91c1c;
+  --destructive-foreground:#fff7f6;
+
+  /* Border / Input / Ring */
+  --border:            #e2e8f0;
+  --input:             #e2e8f0;
+  --ring:              #162839;
+
+  /* Radius — tight/square like Richmond design */
+  --radius:            0.375rem;
+
+  /* Charts — Richmond palette */
+  --chart-1:           #162839;   /* primary navy */
+  --chart-2:           #166534;   /* active green */
+  --chart-3:           #b91c1c;   /* error red */
+  --chart-4:           #775a19;   /* amber gold */
+  --chart-5:           #fed488;   /* light gold */
+
+  /* Sidebar — slate-100 */
+  --sidebar:           #f1f5f9;
+  --sidebar-foreground:#1c2432;
+  --sidebar-primary:   #162839;
+  --sidebar-primary-foreground:#ffffff;
+  --sidebar-accent:    #fef3c7;
+  --sidebar-accent-foreground:#775a19;
+  --sidebar-border:    #e2e8f0;
+  --sidebar-ring:      #162839;
+}
+
+.dark {
+  /* Dark surfaces */
+  --background:        #0b1118;
+  --foreground:        #e2e8f0;
+
+  --card:              #1a2536;
+  --card-foreground:   #e2e8f0;
+
+  --popover:           #1a2536;
+  --popover-foreground:#e2e8f0;
+
+  /* Primary dark — lighter navy */
+  --primary:           #93b4d4;
+  --primary-foreground:#0b1827;
+
+  --secondary:         #1e2d3d;
+  --secondary-foreground:#e2e8f0;
+
+  --muted:             #1e2d3d;
+  --muted-foreground:  #94a3b8;
+
+  --accent:            #3a2d0c;
+  --accent-foreground: #fed488;
+
+  --destructive:       #f87171;
+  --destructive-foreground:#3b0000;
+
+  --border:            rgba(255, 255, 255, 0.1);
+  --input:             rgba(255, 255, 255, 0.15);
+  --ring:              #93b4d4;
+
+  --chart-1:           #93b4d4;
+  --chart-2:           #4ade80;
+  --chart-3:           #f87171;
+  --chart-4:           #fed488;
+  --chart-5:           #162839;
+
+  --sidebar:           #111c2a;
+  --sidebar-foreground:#e2e8f0;
+  --sidebar-primary:   #93b4d4;
+  --sidebar-primary-foreground:#0b1827;
+  --sidebar-accent:    #3a2d0c;
+  --sidebar-accent-foreground:#fed488;
+  --sidebar-border:    rgba(255, 255, 255, 0.08);
+  --sidebar-ring:      #93b4d4;
+}
+
+/* ── Tailwind v4 theme token mapping ── */
+@theme inline {
+  --font-sans:    'Inter', system-ui, sans-serif;
+  --font-heading: 'Manrope', system-ui, sans-serif;
+
+  --color-background:               var(--background);
+  --color-foreground:               var(--foreground);
+  --color-card:                     var(--card);
+  --color-card-foreground:          var(--card-foreground);
+  --color-popover:                  var(--popover);
+  --color-popover-foreground:       var(--popover-foreground);
+  --color-primary:                  var(--primary);
+  --color-primary-foreground:       var(--primary-foreground);
+  --color-secondary:                var(--secondary);
+  --color-secondary-foreground:     var(--secondary-foreground);
+  --color-muted:                    var(--muted);
+  --color-muted-foreground:         var(--muted-foreground);
+  --color-accent:                   var(--accent);
+  --color-accent-foreground:        var(--accent-foreground);
+  --color-destructive:              var(--destructive);
+  --color-destructive-foreground:   var(--destructive-foreground);
+  --color-border:                   var(--border);
+  --color-input:                    var(--input);
+  --color-ring:                     var(--ring);
+  --color-chart-1:                  var(--chart-1);
+  --color-chart-2:                  var(--chart-2);
+  --color-chart-3:                  var(--chart-3);
+  --color-chart-4:                  var(--chart-4);
+  --color-chart-5:                  var(--chart-5);
+  --color-sidebar:                  var(--sidebar);
+  --color-sidebar-foreground:       var(--sidebar-foreground);
+  --color-sidebar-primary:          var(--sidebar-primary);
+  --color-sidebar-primary-foreground:var(--sidebar-primary-foreground);
+  --color-sidebar-accent:           var(--sidebar-accent);
+  --color-sidebar-accent-foreground:var(--sidebar-accent-foreground);
+  --color-sidebar-border:           var(--sidebar-border);
+  --color-sidebar-ring:             var(--sidebar-ring);
+
+  --radius-sm:  calc(var(--radius) * 0.6);
+  --radius-md:  calc(var(--radius) * 0.8);
+  --radius-lg:  var(--radius);
+  --radius-xl:  calc(var(--radius) * 1.6);
+  --radius-2xl: calc(var(--radius) * 2);
+  --radius-3xl: calc(var(--radius) * 2.6);
+  --radius-4xl: calc(var(--radius) * 3.2);
+}
+
+/* ── Base ── */
+@layer base {
+  * {
+    border-color: var(--border);
+    outline-color: color-mix(in oklch, var(--ring) 50%, transparent);
+  }
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: 'Inter', system-ui, sans-serif;
+    margin: 0;
+  }
+  html {
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Manrope', system-ui, sans-serif;
+  }
+}
+
+#root {
+  max-width: 100%;
+  margin: 0 auto;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
