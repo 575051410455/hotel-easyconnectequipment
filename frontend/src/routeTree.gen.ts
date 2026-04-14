@@ -19,7 +19,6 @@ import { Route as LayoutUsersRouteImport } from './routes/_layout/users'
 import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
 import { Route as LayoutNotificationsRouteImport } from './routes/_layout/notifications'
 import { Route as LayoutEquipmentRouteImport } from './routes/_layout/equipment'
-import { Route as LayoutAdminRouteImport } from './routes/_layout/admin'
 import { Route as LayoutRoomsIndexRouteImport } from './routes/_layout/rooms.index'
 import { Route as LayoutRoomsRegisterRouteImport } from './routes/_layout/rooms.register'
 import { Route as LayoutRoomsRoomIdRouteImport } from './routes/_layout/rooms.$roomId'
@@ -73,11 +72,6 @@ const LayoutEquipmentRoute = LayoutEquipmentRouteImport.update({
   path: '/equipment',
   getParentRoute: () => LayoutRoute,
 } as any)
-const LayoutAdminRoute = LayoutAdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
-  getParentRoute: () => LayoutRoute,
-} as any)
 const LayoutRoomsIndexRoute = LayoutRoomsIndexRouteImport.update({
   id: '/rooms/',
   path: '/rooms/',
@@ -99,7 +93,6 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/mobile-scan': typeof MobileScanRoute
   '/sticker': typeof StickerRoute
-  '/admin': typeof LayoutAdminRoute
   '/equipment': typeof LayoutEquipmentRoute
   '/notifications': typeof LayoutNotificationsRoute
   '/settings': typeof LayoutSettingsRoute
@@ -113,7 +106,6 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/mobile-scan': typeof MobileScanRoute
   '/sticker': typeof StickerRoute
-  '/admin': typeof LayoutAdminRoute
   '/equipment': typeof LayoutEquipmentRoute
   '/notifications': typeof LayoutNotificationsRoute
   '/settings': typeof LayoutSettingsRoute
@@ -130,7 +122,6 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/mobile-scan': typeof MobileScanRoute
   '/sticker': typeof StickerRoute
-  '/_layout/admin': typeof LayoutAdminRoute
   '/_layout/equipment': typeof LayoutEquipmentRoute
   '/_layout/notifications': typeof LayoutNotificationsRoute
   '/_layout/settings': typeof LayoutSettingsRoute
@@ -148,7 +139,6 @@ export interface FileRouteTypes {
     | '/login'
     | '/mobile-scan'
     | '/sticker'
-    | '/admin'
     | '/equipment'
     | '/notifications'
     | '/settings'
@@ -162,7 +152,6 @@ export interface FileRouteTypes {
     | '/login'
     | '/mobile-scan'
     | '/sticker'
-    | '/admin'
     | '/equipment'
     | '/notifications'
     | '/settings'
@@ -178,7 +167,6 @@ export interface FileRouteTypes {
     | '/login'
     | '/mobile-scan'
     | '/sticker'
-    | '/_layout/admin'
     | '/_layout/equipment'
     | '/_layout/notifications'
     | '/_layout/settings'
@@ -270,13 +258,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutEquipmentRouteImport
       parentRoute: typeof LayoutRoute
     }
-    '/_layout/admin': {
-      id: '/_layout/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof LayoutAdminRouteImport
-      parentRoute: typeof LayoutRoute
-    }
     '/_layout/rooms/': {
       id: '/_layout/rooms/'
       path: '/rooms'
@@ -302,7 +283,6 @@ declare module '@tanstack/react-router' {
 }
 
 interface LayoutRouteChildren {
-  LayoutAdminRoute: typeof LayoutAdminRoute
   LayoutEquipmentRoute: typeof LayoutEquipmentRoute
   LayoutNotificationsRoute: typeof LayoutNotificationsRoute
   LayoutSettingsRoute: typeof LayoutSettingsRoute
@@ -314,7 +294,6 @@ interface LayoutRouteChildren {
 }
 
 const LayoutRouteChildren: LayoutRouteChildren = {
-  LayoutAdminRoute: LayoutAdminRoute,
   LayoutEquipmentRoute: LayoutEquipmentRoute,
   LayoutNotificationsRoute: LayoutNotificationsRoute,
   LayoutSettingsRoute: LayoutSettingsRoute,

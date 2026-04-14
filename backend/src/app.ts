@@ -7,7 +7,6 @@ import { roomRoutes } from './routes/rooms';
 import { equipmentRoutes } from './routes/equipment';
 import { inspectionRoutes } from './routes/inspections';
 import { maintenanceRoutes } from './routes/maintenance';
-import { adminRoutes } from './routes/admin';
 import { publicRoutes } from './routes/public';
 import { userRoutes } from './routes/users';
 import { managerRoutes } from './routes/manager';
@@ -45,7 +44,6 @@ const apiRoutes = app.basePath("/api")
   .route('/equipment', equipmentRoutes)
   .route('/inspections', inspectionRoutes)
   .route('/maintenance', maintenanceRoutes)
-  .route('/admin', adminRoutes)
   .route('/public', publicRoutes)
   .route('/users', userRoutes)
   .route('/manager', managerRoutes)

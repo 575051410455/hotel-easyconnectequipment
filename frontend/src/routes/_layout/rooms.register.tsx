@@ -32,11 +32,9 @@ export const Route = createFileRoute('/_layout/rooms/register')({
   component: RoomRegistrationPage,
 });
 
-// Centered "AL" logo embedded inside the QR code
-const LOGO_DATA_URL = (() => {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#162839"/><text x="24" y="32" font-family="Manrope,Arial,sans-serif" font-weight="700" font-size="20" fill="#fed488" text-anchor="middle">AL</text></svg>`;
-  return 'data:image/svg+xml;base64,' + btoa(svg);
-})();
+// Centered EasyConnect icon logo embedded inside the QR code
+// Uses the public/icons.svg asset — served by Vite at "/icons.svg"
+const LOGO_DATA_URL = '/icons.svg';
 
 const defaultEquipment = {
   equipmentType: '',

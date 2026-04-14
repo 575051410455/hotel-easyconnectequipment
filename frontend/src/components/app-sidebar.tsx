@@ -1,7 +1,7 @@
 import { Link, useLocation } from '@tanstack/react-router';
 import {
   LayoutDashboard, Building2, ClipboardCheck, QrCode,
-  Wrench, Bell, Settings, Plus, Users,
+  Bell, Settings, Users,
 } from 'lucide-react';
 import {
   Sidebar,
@@ -17,14 +17,12 @@ import {
 } from '@/components/ui/sidebar';
 import { NavUser } from '@/components/nav-user';
 import { useCurrentUser, useLogout } from '@/hooks/useAuth';
-import { Button } from '@/components/ui/button';
 
 const navItems = [
   { title: 'Dashboard',            url: '/',                   icon: LayoutDashboard },
   { title: 'Room List',            url: '/rooms',              icon: Building2 },
   { title: 'Equipment Checklist',  url: '/equipment',          icon: ClipboardCheck },
   { title: 'QR Print',             url: '/rooms/register',     icon: QrCode },
-  { title: 'Maintenance Schedule', url: '/admin',              icon: Wrench },
   { title: 'Notifications',        url: '/notifications',      icon: Bell },
   { title: 'Settings',             url: '/settings',           icon: Settings },
 ];
@@ -46,10 +44,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             <SidebarMenuButton size="lg" asChild>
               <Link to="/">
                 <div
-                  className="flex aspect-square size-8 items-center justify-center rounded-md"
-                  style={{ background: 'linear-gradient(135deg, #162839 0%, #293e53 100%)' }}
+                  className="flex aspect-square size-8 items-center justify-center rounded-md overflow-hidden bg-white border border-slate-200"
                 >
-                  <span className="font-bold text-sm text-amber-300" style={{ fontFamily: 'Manrope, sans-serif' }}>AL</span>
+                  <img
+                    src="/icons.svg"
+                    alt="EasyConnect"
+                    className="w-full h-full object-contain p-1"
+                  />
                 </div>
                 <div className="flex flex-col gap-0.5 leading-none">
                   <span className="font-bold text-foreground" style={{ fontFamily: 'Manrope, sans-serif', color: '#162839' }}>Asset Ledger</span>
@@ -110,18 +111,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarContent>
 
       <SidebarFooter>
-        <div className="px-2 pb-2">
-          <Button
-            asChild
-            className="w-full gap-2 font-semibold"
-            style={{ background: '#162839', color: '#ffffff' }}
-          >
-            <Link to="/admin">
-              <Plus className="size-4" />
-              <span className="group-data-[collapsible=icon]:hidden">New Maintenance Task</span>
-            </Link>
-          </Button>
-        </div>
         {user ? (
           <NavUser
             user={{ name: user.name, email: user.email, avatar: '' }}

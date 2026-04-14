@@ -18,11 +18,8 @@ export const Route = createFileRoute('/sticker')({
   component: StickerPrintPage,
 });
 
-// AL logo centered in QR code (base64 inline SVG, no external fetch)
-const LOGO_DATA_URL = (() => {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#162839"/><text x="24" y="32" font-family="Manrope,Arial,sans-serif" font-weight="700" font-size="20" fill="#fed488" text-anchor="middle">AL</text></svg>`;
-  return 'data:image/svg+xml;base64,' + btoa(svg);
-})();
+// EasyConnect icon centered in QR code — served from /public/icons.svg
+const LOGO_DATA_URL = '/icons.svg';
 
 type LabelHeight = '62' | '70' | '80';
 type QRLevel = 'M' | 'H';
@@ -61,7 +58,7 @@ async function buildStickerCanvas(
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, W, H);
 
-  // ── 2. AL logo box (navy rounded rect + amber "AL") ──────────
+  // ── 2. EasyConnect logo box (navy rounded rect + inverted icon) ──────
   const logoSz = Math.round(7 * M);
   const r      = Math.round(1.5 * M);
 
@@ -70,11 +67,37 @@ async function buildStickerCanvas(
   ctx.roundRect(pad, pad, logoSz, logoSz, r);
   ctx.fill();
 
-  ctx.fillStyle    = '#fed488';
-  ctx.font         = `700 ${Math.round(3.5 * M)}px Manrope, Arial, sans-serif`;
-  ctx.textAlign    = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('AL', pad + logoSz / 2, pad + logoSz / 2);
+  // Load + draw the EasyConnect icon on top of the navy rectangle.
+  // The icon uses black paint — we render white by compositing.
+  try {
+    const iconImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      img.onload  = () => resolve(img);
+      img.onerror = reject;
+      img.src     = '/icons.svg';
+    });
+
+    // Offscreen canvas to colour-invert the black icon to white/amber
+    const off = document.createElement('canvas');
+    off.width  = logoSz;
+    off.height = logoSz;
+    const offCtx = off.getContext('2d')!;
+    const iconPad = Math.round(0.5 * M);
+    offCtx.drawImage(iconImg, iconPad, iconPad, logoSz - iconPad * 2, logoSz - iconPad * 2);
+    // Multiply source-in with amber — turns black pixels into #fed488
+    offCtx.globalCompositeOperation = 'source-in';
+    offCtx.fillStyle = '#fed488';
+    offCtx.fillRect(0, 0, logoSz, logoSz);
+
+    ctx.drawImage(off, pad, pad);
+  } catch {
+    // Fallback: draw "AL" text if the icon fails to load
+    ctx.fillStyle    = '#fed488';
+    ctx.font         = `700 ${Math.round(3.5 * M)}px Manrope, Arial, sans-serif`;
+    ctx.textAlign    = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('AL', pad + logoSz / 2, pad + logoSz / 2);
+  }
 
   // ── 3. Header text ───────────────────────────────────────────
   const textX = pad + logoSz + Math.round(2 * M);
@@ -264,8 +287,8 @@ function StickerPrintPage() {
           </Button>
           <Separator orientation="vertical" className="h-5" />
           <div className="flex items-center gap-2.5">
-            <div className="flex size-7 items-center justify-center rounded-md shrink-0" style={{ background: '#162839' }}>
-              <span className="text-[10px] font-bold" style={{ color: '#fed488', fontFamily: 'Manrope, sans-serif' }}>AL</span>
+            <div className="flex size-7 items-center justify-center rounded-md shrink-0 overflow-hidden" style={{ background: '#162839' }}>
+              <img src="/icons.svg" alt="EasyConnect" className="w-full h-full object-contain p-0.5 invert" />
             </div>
             <div>
               <h1 className="text-sm font-extrabold leading-none" style={{ fontFamily: 'Manrope, sans-serif', color: '#162839' }}>
@@ -510,14 +533,19 @@ function StickerLabel({ room, qrUrl, settings, qrId }: StickerProps) {
         marginBottom: '2mm',
         flexShrink: 0,
       }}>
-        {/* AL badge */}
+        {/* EasyConnect logo badge */}
         <div style={{
           width: '7mm', height: '7mm',
           background: '#162839', borderRadius: '1.5mm',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           flexShrink: 0,
+          overflow: 'hidden',
         }}>
-          <span style={{ color: '#fed488', fontSize: '3.5mm', fontWeight: 700, lineHeight: 1 }}>AL</span>
+          <img
+            src="/icons.svg"
+            alt="EasyConnect"
+            style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '0.5mm', filter: 'invert(1)' }}
+          />
         </div>
         {/* Hotel name */}
         <div style={{ lineHeight: 1.25 }}>

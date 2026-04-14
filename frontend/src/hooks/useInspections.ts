@@ -36,7 +36,6 @@ export function useCreateInspection() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.inspections.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.admin.inspectionResults });
     },
   });
 }
@@ -51,7 +50,6 @@ export function useUpdateInspection() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.inspections.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.admin.inspectionResults });
     },
   });
 }
@@ -66,7 +64,6 @@ export function useDeleteInspection() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.inspections.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.admin.inspectionResults });
     },
   });
 }

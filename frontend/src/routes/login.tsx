@@ -86,10 +86,14 @@ function LoginPage() {
       >
         <div className="flex items-center gap-3">
           <div
-            className="w-10 h-10 rounded-md flex items-center justify-center font-bold text-sm"
-            style={{ background: '#fed488', color: '#162839', fontFamily: 'Manrope, sans-serif' }}
+            className="w-10 h-10 rounded-md flex items-center justify-center overflow-hidden"
+            style={{ background: '#fed488' }}
           >
-            AL
+            <img
+              src="/icons.svg"
+              alt="EasyConnect"
+              className="w-full h-full object-contain p-1"
+            />
           </div>
           <div>
             <div className="text-white font-bold text-base leading-none" style={{ fontFamily: 'Manrope, sans-serif' }}>
@@ -119,9 +123,19 @@ function LoginPage() {
           </ul>
         </div>
 
-        <p className="text-white/30 text-xs">
-          © {new Date().getFullYear()} Asset Ledger · Grand Richmond Hotel
-        </p>
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <span className="text-white/40 text-[10px] uppercase tracking-widest">Powered by</span>
+            <img
+              src="/logoeasy.png"
+              alt="EasyConnect Equipment"
+              className="h-6 w-auto object-contain opacity-90"
+            />
+          </div>
+          <p className="text-white/30 text-xs">
+            © {new Date().getFullYear()} Asset Ledger · Grand Richmond Hotel
+          </p>
+        </div>
       </div>
 
       {/* Right form panel */}
@@ -131,10 +145,14 @@ function LoginPage() {
           {/* Mobile logo */}
           <div className="lg:hidden flex items-center gap-3 mb-8">
             <div
-              className="w-9 h-9 rounded-md flex items-center justify-center font-bold text-sm"
-              style={{ background: '#162839', color: '#fed488', fontFamily: 'Manrope, sans-serif' }}
+              className="w-9 h-9 rounded-md flex items-center justify-center overflow-hidden"
+              style={{ background: '#162839' }}
             >
-              AL
+              <img
+                src="/icons.svg"
+                alt="EasyConnect"
+                className="w-full h-full object-contain p-1 invert"
+              />
             </div>
             <div>
               <div className="font-bold text-foreground" style={{ fontFamily: 'Manrope, sans-serif' }}>Asset Ledger</div>

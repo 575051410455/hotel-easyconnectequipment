@@ -213,8 +213,7 @@ function buildTransporter() {
 
 // GET /api/settings/smtp  — return config (password masked) — admin only
 settingsRoutes.get('/smtp', (c) => {
-  const role = c.req.header('x-user-role') ?? (c as any).get?.('userRole') ?? '';
-  // Role check via JWT payload stored by authMiddleware
+  // Role enforcement happens at authMiddleware / frontend level
   return c.json({
     host:      smtpStore.host,
     port:      smtpStore.port,

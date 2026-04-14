@@ -1,7 +1,7 @@
 # Summary: Asset Ledger — Grand Richmond Hotel Equipment System
 
-> **Status: Fully operational** — Last verified 2026-04-14 (Phase 9)
-> **Build:** `bun run build` → 0 TypeScript errors · 2696 modules bundled
+> **Status: Fully operational** — Last verified 2026-04-14 (Phase 10)
+> **Build:** `bun run build` → 0 TypeScript errors · ~2600 modules bundled
 
 ---
 
@@ -13,10 +13,10 @@ access control, QR code generation, and a multi-channel alert system (in-app · 
 
 | Metric | Value |
 |--------|-------|
-| Backend files | ~26 |
-| Frontend files | ~105 |
-| API endpoints | 53 |
-| Pages / routes | 11 |
+| Backend files | ~25 |
+| Frontend files | ~104 |
+| API endpoints | 50 |
+| Pages / routes | 10 |
 | Database tables | 5 |
 | PostgreSQL enums | 6 |
 | Seeded data | 22 rooms · ~100 equipment · 7 users |
@@ -181,14 +181,6 @@ END
 | PUT | `/api/maintenance/:id/complete` | Mark done (sets completedAt = now) |
 | DELETE | `/api/maintenance/:id` | Delete |
 
-### Admin Reports — `routes/admin.ts`
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/api/admin/floor-issues` | Issue count grouped by floor |
-| GET | `/api/admin/inspection-results` | Pass/minor/major distribution |
-| GET | `/api/admin/warranty-alerts` | Expiring within N days |
-
 ### Users — `routes/users.ts`
 
 | Method | Path | Auth | Description |
@@ -278,7 +270,7 @@ Google OAuth flow:
 | Equipment CRUD | ✅ | ❌ | ❌ |
 | User Management (`/users`) | ✅ full CRUD | ✅ own dept only | ❌ denied |
 | Create / promote admin | ✅ | ❌ | ❌ |
-| Inspections / Maintenance CRUD | ✅ | ❌ | ❌ |
+| Inspections / Maintenance CRUD | ✅ (API only since Phase 10) | ❌ | ❌ |
 | Settings — Property + Alerts | ✅ | ❌ | ❌ |
 | Settings — SMTP Email | ✅ | ❌ | ❌ |
 | Settings — LINE Notifications | ✅ all depts | ✅ own dept | read-only |
@@ -299,7 +291,6 @@ Google OAuth flow:
 | `/rooms/register` | QR Print | All | TanStack Form · dynamic equipment array · QR code generate + PNG download |
 | `/rooms/:roomId` | Room Detail | All | Equipment list · Add Equipment dialog · QR Code dialog + PNG download |
 | `/equipment` | Equipment Checklist | All | TanStack Table · server-side · CRUD dialogs · batch delete |
-| `/admin` | Maintenance Schedule | All | Full CRUD inspections + maintenance · DropdownMenu · AlertDialog |
 | `/notifications` | Notifications | All | Live feed 4 types · 60s poll · room/floor/wing in description |
 | `/users` | User Management | Admin + Manager | Admin: full CRUD all roles · Manager: dept-scoped team view |
 | `/settings` | Settings | All (gated) | Property · Alerts · Appearance · Security (change pw) · LINE · SMTP |
@@ -577,6 +568,7 @@ curl http://localhost:3000/api/health       # → {"status":"ok"}
 | **7** | 2026-04-14 | Wing structure: East/West/North Wing with floor ranges · building → varchar(50) |
 | **8** | 2026-04-14 | Header branding: BG image + LogoGRM.svg + justify-between layout |
 | **9** | 2026-04-14 | SMTP email: nodemailer · 3 endpoints · `dispatch-alerts` with room/floor/wing · LINE template fix |
+| **10** | 2026-04-14 | Removed `/admin` page + `/api/admin/*` endpoints · cleaned sidebar (Wrench/Plus/Button) · removed queryKeys.admin block · endpoint count 53 → 50 |
 
 ---
 

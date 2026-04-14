@@ -204,14 +204,6 @@ rooms ──< equipment ──< inspections
 | PUT | `/api/maintenance/:id/complete` | Mark completed (sets completedAt) |
 | DELETE | `/api/maintenance/:id` | Delete maintenance schedule |
 
-### Admin Reports (`backend/src/routes/admin.ts`)
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/api/admin/floor-issues` | Issues count grouped by floor |
-| GET | `/api/admin/inspection-results` | Pass/minor/major distribution |
-| GET | `/api/admin/warranty-alerts` | Expiring within N days |
-
 ### Users (`backend/src/routes/users.ts`)
 
 | Method | Path | Description |
@@ -421,12 +413,11 @@ Design source: Google Stitch project `stitch_richmond_hotel_equipment_system` (I
 2. Room List (`/rooms`)
 3. Equipment Checklist (`/equipment`)
 4. QR Print (`/rooms/register`)
-5. Maintenance Schedule (`/admin`)
-6. Notifications (`/notifications`)
-7. Settings (`/settings`)
+5. Notifications (`/notifications`)
+6. Settings (`/settings`)
 
 **Management section — visible to admin and manager only:**
-8. Team Management (`/manager`)
+7. User Management (`/users`) — unified admin + manager team view
 
 ### Typography
 
@@ -482,6 +473,48 @@ Grand Richmond Hotel has three named wings with fixed floor ranges:
 - [ ] Admin dashboard floor-issues chart: group by wing instead of bare floor number
 - [ ] Equipment query: add wing filter (currently filters by floor only)
 - [ ] Room detail page: show wing badge alongside floor number
+
+---
+
+## Phase 10 — Remove `/admin` Page (To-Do List)
+
+**Completed 2026-04-14**
+
+ลบหน้า `/admin` (Maintenance Schedule / "Operations overview & analytics") ออกทั้งหมด เพราะหน้านี้ไม่ทำงานและเป็น dead feature
+
+### Files deleted
+
+| File | Lines |
+|------|-------|
+| `frontend/src/routes/_layout/admin.tsx` | 821 |
+| `backend/src/routes/admin.ts` | 78 |
+
+### Edits applied
+
+| File | Change |
+|------|--------|
+| `backend/src/app.ts` | Removed `import { adminRoutes }` + `.route('/admin', adminRoutes)` from chain |
+| `frontend/src/components/app-sidebar.tsx` | Removed `Wrench`, `Plus`, `Button` imports · removed "Maintenance Schedule" nav item · removed "New Maintenance Task" footer button |
+| `frontend/src/components/site-header.tsx` | Removed `/admin` breadcrumb entry |
+| `frontend/src/lib/queryKeys.ts` | Removed `admin: { floorIssues, inspectionResults, warrantyAlerts }` block |
+| `frontend/src/hooks/useInspections.ts` | Removed 3 `queryKeys.admin.inspectionResults` invalidations (create/update/delete) |
+| `frontend/src/routeTree.gen.ts` | Auto-regenerated — `/admin` route removed |
+
+### Endpoints removed (3)
+
+- `GET /api/admin/floor-issues`
+- `GET /api/admin/inspection-results`
+- `GET /api/admin/warranty-alerts`
+
+### Verification
+- [x] `bun run build` → **0 TypeScript errors**, 0 unused-import warnings
+- [x] Sidebar no longer shows "Maintenance Schedule" or "New Maintenance Task"
+- [x] Navigating to `/admin` now returns 404 (route tree no longer includes it)
+- [x] `/inspections` and `/maintenance` endpoints still work — other pages (`/notifications`) still list inspection/maintenance alerts
+
+### API Endpoint count update
+
+Endpoint count updated: **53 → 50** (removed 3 admin reports)
 
 ---
 

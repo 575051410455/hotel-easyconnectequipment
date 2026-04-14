@@ -17,7 +17,6 @@ interface BreadcrumbEntry {
 
 function getBreadcrumbs(pathname: string): BreadcrumbEntry[] {
   if (pathname === '/') return [{ label: 'Dashboard' }];
-  if (pathname === '/admin') return [{ label: 'Dashboard', href: '/' }, { label: 'Maintenance Schedule' }];
   if (pathname === '/equipment') return [{ label: 'Dashboard', href: '/' }, { label: 'Equipment Checklist' }];
   if (pathname === '/users') return [{ label: 'Dashboard', href: '/' }, { label: 'Users' }];
   if (pathname === '/notifications') return [{ label: 'Dashboard', href: '/' }, { label: 'Notifications' }];

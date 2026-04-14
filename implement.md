@@ -35,7 +35,6 @@ hotel-easyconnectequipment/
         equipment.ts                # CRUD equipment + batch delete
         inspections.ts              # Full CRUD inspections (list, create, update, delete)
         maintenance.ts              # Full CRUD maintenance (list, create, update, complete, delete)
-        admin.ts                    # Floor issues/inspection results/warranty
         users.ts                    # User CRUD + role management (admin-only)
         manager.ts                  # Team management CRUD — department-scoped (manager + admin)
         notifications.ts            # GET /notifications — aggregated from 4 DB sources (NEW)
@@ -82,7 +81,6 @@ hotel-easyconnectequipment/
         mobile-scan.tsx             # Mobile QR result — standalone (no layout, empty/error states)
         _layout/
           index.tsx                 # Dashboard page /
-          admin.tsx                 # Maintenance Schedule /admin — full CRUD inspections + maintenance
           equipment.tsx             # Equipment Checklist /equipment — CRUD + installDate/notes
           rooms.index.tsx           # Room Grid /rooms
           rooms.$roomId.tsx         # Room Detail /rooms/:roomId — Add Equipment + QR download
@@ -245,7 +243,6 @@ routes/
                             beforeLoad: redirect to /login if no JWT token
   _layout/
     index.tsx             → /                (Dashboard)
-    admin.tsx             → /admin           (Maintenance Schedule + full CRUD)
     equipment.tsx         → /equipment       (Equipment Table)
     rooms.index.tsx       → /rooms           (Room Grid)
     rooms.register.tsx    → /rooms/register  (QR Print)
@@ -261,7 +258,6 @@ routes/
 | Original (react-router) | New (TanStack Router) | File |
 |------------------------|----------------------|------|
 | `/` (Dashboard) | `/_layout/` | `_layout/index.tsx` |
-| `/admin` (Admin) | `/_layout/admin` | `_layout/admin.tsx` |
 | `/equipment` | `/_layout/equipment` | `_layout/equipment.tsx` |
 | `/rooms` | `/_layout/rooms` | `_layout/rooms.index.tsx` |
 | `/register-room` | `/_layout/rooms/register` | `_layout/rooms.register.tsx` |
@@ -314,7 +310,6 @@ const apiRoutes = app.basePath("/api")
   .route('/equipment', equipmentRoutes)
   .route('/inspections', inspectionRoutes)
   .route('/maintenance', maintenanceRoutes)
-  .route('/admin', adminRoutes)
   .route('/users', userRoutes)
   .route('/manager', managerRoutes)               // manager team management
   .route('/notifications', notificationRoutes)
@@ -399,48 +394,24 @@ const columns = [
 
 ---
 
-## Step 7: Admin Page — Full CRUD
+## Step 7: Inspection & Maintenance Hooks (Phase 10 — `/admin` page removed)
 
-`frontend/src/routes/_layout/admin.tsx` implements full CRUD for both inspections and maintenance.
+The `/admin` "Maintenance Schedule" page was removed in Phase 10 because it was a
+dead feature. The CRUD hooks for inspections and maintenance still exist and are
+used indirectly — inspection/maintenance data surfaces on:
 
-### Inspection CRUD
+- `/notifications` — overdue maintenance + major inspection alerts
+- `/api/settings/dispatch-alerts` — live LINE + email dispatch
+
+Hook contracts kept (unchanged):
+
 ```typescript
-// Dialog states
-const [createInspOpen, setCreateInspOpen] = useState(false);
-const [editInspOpen, setEditInspOpen]   = useState(false);
-const [deleteInspId, setDeleteInspId]   = useState<number | null>(null);
-
-// Row actions via DropdownMenu
-<DropdownMenuItem onClick={() => { setEditInsp(item); setEditInspOpen(true); }}>Edit</DropdownMenuItem>
-<DropdownMenuItem onClick={() => setDeleteInspId(item.id)}>Delete</DropdownMenuItem>
-
-// Create
-const createInspection = useCreateInspection();
-await createInspection.mutateAsync({ equipmentId, inspectorName, department, result, notes, inspectedAt });
-
-// Update (PUT /:id — inspectedAt converted to Date on backend)
-const updateInspection = useUpdateInspection();
-await updateInspection.mutateAsync({ id: editInsp.id, data: { result, notes, inspectorName } });
-
-// Delete (AlertDialog confirmation)
-const deleteInspection = useDeleteInspection();
-await deleteInspection.mutateAsync(deleteInspId);
+useCreateInspection · useUpdateInspection · useDeleteInspection
+useCreateMaintenance · useUpdateMaintenance · useCompleteMaintenance · useDeleteMaintenance
 ```
 
-### Maintenance CRUD
-```typescript
-// Mark complete (existing)
-const completeMaintenance = useCompleteMaintenance();
-await completeMaintenance.mutateAsync(item.id);
-
-// Full update (new — PUT /:id)
-const updateMaintenance = useUpdateMaintenance();
-await updateMaintenance.mutateAsync({ id, data: { scheduleType, priority, dueDate } });
-
-// Delete (new)
-const deleteMaintenance = useDeleteMaintenance();
-await deleteMaintenance.mutateAsync(id);
-```
+The admin-report endpoints (`/api/admin/floor-issues`, `/inspection-results`,
+`/warranty-alerts`) and the `queryKeys.admin` block were deleted in the same phase.
 
 ---
 
@@ -863,8 +834,8 @@ bun dev                    # http://localhost:5173 (proxies /api to :3000)
 - [x] Frontend hooks: `useSettings`, `useUpdateSettings`
 - [x] `queryKeys` extended: `notifications.all`, `settings.all`
 - [x] `shared/types.ts` (both): `updateInspectionSchema`, `updateMaintenanceSchema`, inferred types
-- [x] Admin page: full CRUD for inspections (Create/Edit/Delete dialogs + DropdownMenu)
-- [x] Admin page: full CRUD for maintenance (Create/Edit/Delete dialogs + Complete action)
+- [x] ~~Admin page: full CRUD for inspections~~ (removed in Phase 10)
+- [x] ~~Admin page: full CRUD for maintenance~~ (removed in Phase 10)
 - [x] Equipment page: `installDate` + `notes` fields added to create/edit form
 - [x] Mobile scan page: empty state (no roomId) + error state (room not found)
 - [x] Room detail page: "Add Equipment" dialog + `useCreateEquipment`
@@ -912,7 +883,7 @@ All TypeScript errors that surfaced in `tsc -b` (project build mode) resolved. `
 
 #### Frontend — Hono RPC type instantiation depth
 - [x] `frontend/src/lib/api.ts` — explicit `input: RequestInfo | URL, init?: RequestInit` types on the `fetch` callback; `client` cast as `any` before exporting `api`. Root cause: chaining 12 `.route()` calls in `app.ts` creates a `UnionToIntersection<Client<ApiRoutes, "/">>` type that exceeds TypeScript's conditional-type instantiation depth in project build mode, resolving to `unknown`. Runtime behavior is unaffected.
-- [x] `frontend/src/routes/_layout/admin.tsx` — explicit `: any` on 3 map-callback params (`ins`, `item`, `item`) that were implicitly `any` due to the cascade from `api` being untyped
+- [x] ~~`frontend/src/routes/_layout/admin.tsx` — explicit `: any` on 3 map-callback params~~ (file removed in Phase 10)
 - [x] `frontend/src/routes/_layout/index.tsx` — explicit `: any` on `item` in `expiringEquipment?.map`
 - [x] `frontend/src/routes/_layout/rooms.index.tsx` — explicit `: any` on `room` in `data?.data.map`
 - [x] `frontend/src/routes/mobile-scan.tsx` — explicit `: any` on `item` in `roomData.equipment.map`
@@ -975,6 +946,28 @@ const WING_FLOORS: Record<Building, number[]> = {
   'North Wing': Array.from({ length: 27 }, (_, i) => i + 9),  // 9–35
 };
 ```
+
+### Phase 10 — Remove `/admin` page (2026-04-14)
+
+The `/admin` "Maintenance Schedule" / "Operations overview & analytics" page was a
+dead feature — not usable end-to-end. Removed the entire page and its backend module.
+
+#### Files deleted
+- [x] `frontend/src/routes/_layout/admin.tsx` — full 821-line page (inspections + maintenance CRUD dialogs)
+- [x] `backend/src/routes/admin.ts` — 3 report endpoints (floor-issues, inspection-results, warranty-alerts)
+
+#### Edits applied
+- [x] `backend/src/app.ts` — removed `import { adminRoutes }` and `.route('/admin', adminRoutes)`
+- [x] `frontend/src/components/app-sidebar.tsx` — removed `Wrench`, `Plus`, `Button` imports; removed "Maintenance Schedule" nav item; removed "New Maintenance Task" footer button
+- [x] `frontend/src/components/site-header.tsx` — removed `/admin` breadcrumb entry
+- [x] `frontend/src/lib/queryKeys.ts` — removed `admin: { floorIssues, inspectionResults, warrantyAlerts }` block
+- [x] `frontend/src/hooks/useInspections.ts` — removed 3 `queryKeys.admin.inspectionResults` invalidations (cascade from queryKey deletion)
+- [x] `frontend/src/routeTree.gen.ts` — auto-regenerated (route no longer present)
+
+#### Verification
+- [x] `bun run build` → **0 TypeScript errors**
+- [x] Endpoint count: **53 → 50**
+- [x] Inspection + maintenance data still surfaces via `/api/notifications` and `/api/settings/dispatch-alerts`
 
 ### Phase 9 — SMTP Email Notifications (2026-04-14)
 
